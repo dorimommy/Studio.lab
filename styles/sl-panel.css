@@ -1163,3 +1163,51 @@ body:is(.light-theme,.light-mode,[data-sl-theme-mode="light"]) .sl-response-hist
 }
 @media (pointer: coarse) { .sl-response-history button { min-height: var(--sl-target-min); } }
 @media (forced-colors: active) { .sl-response-history button:focus-visible { outline-color: Highlight; } }
+
+/* Daily limit tracker (src/features/chat/limit-tracker.ts) */
+.sl-limit-badge {
+  position: fixed;
+  right: var(--sl-space-4);
+  bottom: 104px;
+  z-index: 999;
+  padding: var(--sl-space-1-5) var(--sl-space-3);
+  border-radius: var(--sl-radius-pill);
+  background: var(--color-v3-surface-container-high, var(--sl-color-dark-surface));
+  border: 1px solid var(--color-v3-outline-var, var(--sl-color-dark-hover));
+  color: var(--color-v3-text, var(--sl-color-dark-text));
+  font: 500 var(--sl-text-xs)/1.4 var(--sl-font-ui);
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.sl-limit-badge:hover { background: var(--color-v3-surface-container-highest, var(--sl-color-dark-hover)); }
+.sl-limit-badge[data-tone="warn"] { border-color: #b58900; color: #f5c542; }
+.sl-limit-badge[data-tone="exhausted"] { border-color: #b3261e; color: #ff8a80; }
+.sl-limit-badge[data-tone="idle"] { opacity: 0.78; }
+.sl-limit-popover {
+  position: fixed;
+  right: var(--sl-space-4);
+  bottom: 146px;
+  z-index: 999;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--sl-space-3-5) var(--sl-space-4);
+  border-radius: var(--sl-radius-lg);
+  background: var(--color-v3-surface-container-high, var(--sl-color-dark-surface));
+  border: 1px solid var(--color-v3-outline-var, var(--sl-color-dark-hover));
+  color: var(--color-v3-text, var(--sl-color-dark-text));
+  font: var(--sl-text-sm)/var(--sl-line-body) var(--sl-font-ui);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+}
+.sl-limit-head { display: flex; justify-content: space-between; gap: var(--sl-space-3); margin-bottom: var(--sl-space-2); font-weight: 600; }
+.sl-limit-row { display: flex; justify-content: space-between; align-items: center; gap: var(--sl-space-3); padding: var(--sl-space-1-5) 0; border-top: 1px solid var(--color-v3-outline-var, var(--sl-color-dark-hover)); }
+.sl-limit-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-limit-hit { color: #ff8a80; font-size: var(--sl-text-2xs); font-weight: 600; }
+.sl-limit-usage { display: flex; align-items: center; gap: var(--sl-space-1); white-space: nowrap; }
+.sl-limit-cap { width: 64px; padding: var(--sl-space-0-75) var(--sl-space-1-5); border-radius: var(--sl-radius-sm); border: 1px solid var(--color-v3-outline-var, var(--sl-color-dark-hover)); background: var(--color-v3-surface, var(--sl-color-dark-surface)); color: inherit; font: inherit; font-size: var(--sl-text-xs); }
+.sl-limit-empty, .sl-limit-note { color: var(--color-v3-text-var, var(--sl-feature-muted)); font-size: var(--sl-text-xs); line-height: 1.5; }
+.sl-limit-note { margin-top: var(--sl-space-2); }
+
+/* Turn background colors controls */
+.sl-turn-color-input { width: var(--sl-space-9); height: var(--sl-space-8); padding: 0; border: 0; border-radius: var(--sl-radius-sm); background: transparent; cursor: pointer; }

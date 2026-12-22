@@ -332,6 +332,72 @@
         }
         return false;
       },
+      getAdvancedSettings() {
+        const rs = this.getRunSettingsComponent();
+        const out = {};
+        if (!rs) return out;
+        const numericKeys = ["topP", "topK", "maxOutputTokens", "thinkingBudget", "seed"];
+        for (const key of numericKeys) {
+          const sig = rs[key];
+          if (typeof sig === "function" && typeof sig.set === "function") {
+            try {
+              const val = sig();
+              if (typeof val === "number" && Number.isFinite(val)) out[key] = val;
+            } catch (_) {
+            }
+          }
+        }
+        for (const key of ["thinkingLevel", "mediaResolution"]) {
+          const sig = rs[key];
+          if (typeof sig === "function" && typeof sig.set === "function") {
+            try {
+              const val = sig();
+              if (typeof val === "number" && Number.isFinite(val) || typeof val === "string" && val.length > 0 && val.length <= 128) {
+                out[key] = val;
+              }
+            } catch (_) {
+            }
+          }
+        }
+        const mimeSig = rs.responseMimeType;
+        if (typeof mimeSig === "function" && typeof mimeSig.set === "function") {
+          try {
+            const val = mimeSig();
+            if (typeof val === "string" && val.length > 0 && val.length <= 128) out.responseMimeType = val;
+          } catch (_) {
+          }
+        }
+        return out;
+      },
+      setAdvancedSettings(advanced) {
+        if (!advanced || typeof advanced !== "object" || Array.isArray(advanced)) return 0;
+        const rs = this.getRunSettingsComponent();
+        if (!rs) return 0;
+        let applied = 0;
+        const bounds = {
+          topP: (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 2,
+          topK: (v) => typeof v === "number" && Number.isFinite(v) && v >= 0,
+          maxOutputTokens: (v) => typeof v === "number" && Number.isFinite(v) && v >= 1,
+          thinkingBudget: (v) => typeof v === "number" && Number.isFinite(v) && v >= -1,
+          seed: (v) => typeof v === "number" && Number.isFinite(v),
+          thinkingLevel: (v) => typeof v === "number" && Number.isFinite(v) || typeof v === "string" && v.length > 0 && v.length <= 128,
+          mediaResolution: (v) => typeof v === "number" && Number.isFinite(v) || typeof v === "string" && v.length > 0 && v.length <= 128,
+          responseMimeType: (v) => typeof v === "string" && v.length > 0 && v.length <= 128
+        };
+        for (const [key, valid] of Object.entries(bounds)) {
+          if (!(key in advanced)) continue;
+          const val = advanced[key];
+          const sig = rs[key];
+          if (valid(val) && typeof sig === "function" && typeof sig.set === "function") {
+            try {
+              sig.set(val);
+              applied++;
+            } catch (_) {
+            }
+          }
+        }
+        return applied;
+      },
       setSystemInstructions(text, callback, guard = () => true) {
         if (typeof text !== "string") {
           if (callback) callback(false);
@@ -453,6 +519,8 @@
       const profile = {};
       profile.model = DynamicStudioAPI.getModel() || "gemini-1.5-pro";
       profile.temperature = DynamicStudioAPI.getTemperature();
+      const advanced = DynamicStudioAPI.getAdvancedSettings();
+      if (Object.keys(advanced).length > 0) profile.advanced = advanced;
       const signalTools = DynamicStudioAPI.getTools();
       if (signalTools.length > 0) {
         profile.tools = signalTools;
@@ -566,6 +634,9 @@
       }
       if (typeof profile.temperature !== "undefined") {
         DynamicStudioAPI.setTemperature(profile.temperature);
+      }
+      if (profile.advanced && typeof profile.advanced === "object") {
+        DynamicStudioAPI.setAdvancedSettings(profile.advanced);
       }
       DynamicStudioAPI.setSystemInstructions(profile.systemInstructions, () => {
         applyTools(profile.tools, () => {
@@ -1106,8 +1177,9 @@
       const request = requestMeta();
       emitRequest(request, modifiedBody);
       const wireBody = interactiveRequestBody(modifiedBody, this.__aisuUrl || "", this.__slRequestMethod || "", request.route);
+      const genModel = overrideModelId || DynamicStudioAPI.getModel();
       window.dispatchEvent(new CustomEvent("__sl_generateContentRequest", {
-        detail: { url: this.__aisuUrl, model: overrideModelId || DynamicStudioAPI.getModel(), ts: Date.now() }
+        detail: { url: this.__aisuUrl, model: genModel, ts: Date.now() }
       }));
       const xhr = this;
       xhr.__slPatchedGeneration = true;
@@ -1124,6 +1196,24 @@
         if (finished) return;
         finished = true;
         activeGenerationXhrs.delete(xhr);
+        if (xhr.status === 429) {
+          try {
+            const raw = _nativeRT ? _nativeRT.call(xhr) || "" : "";
+            const quotaMatch = /GenerateRequestsPerDayPerProjectPerModel[\w-]*/.exec(raw);
+            const limitMatch = /"quotaValue"\s*:\s*"?(\d+)"?/.exec(raw);
+            window.dispatchEvent(new CustomEvent("__sl_quotaExceeded", {
+              detail: {
+                version: 1,
+                requestId: request.requestId,
+                model: genModel || null,
+                quotaId: quotaMatch ? quotaMatch[0] : null,
+                limit: limitMatch ? parseInt(limitMatch[1], 10) : null,
+                ts: Date.now()
+              }
+            }));
+          } catch (_) {
+          }
+        }
         try {
           emitResponse(request, xhr.responseText, ok);
         } catch (_) {

@@ -18,6 +18,7 @@ interface SavedProfile {
   systemInstructionId?: string | null;
   systemInstructions?: string | null;
   tools?: Array<{ checked?: boolean }>;
+  advanced?: Record<string, number | string>;
   error?: string;
   [key: string]: unknown;
 }

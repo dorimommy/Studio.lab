@@ -52,6 +52,8 @@ const features = [
   'chat/response-history',
   'chat/scroll-bottom',
   'chat/word-counter',
+  'chat/limit-tracker',
+  'chat/turn-colors',
   'chat/text-formatter',
   'chat/draft-saver',
   'chat/modern-web-chat'

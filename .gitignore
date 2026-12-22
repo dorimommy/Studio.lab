@@ -61,6 +61,8 @@
 !/dist/features/chat/response-history.js
 !/dist/features/chat/scroll-bottom.js
 !/dist/features/chat/word-counter.js
+!/dist/features/chat/limit-tracker.js
+!/dist/features/chat/turn-colors.js
 !/dist/features/chat/text-formatter.js
 !/dist/features/chat/draft-saver.js
 !/dist/features/chat/modern-web-chat.js
@@ -125,6 +127,8 @@
 !/src/features/chat/response-history.ts
 !/src/features/chat/scroll-bottom.ts
 !/src/features/chat/word-counter.ts
+!/src/features/chat/limit-tracker.ts
+!/src/features/chat/turn-colors.ts
 !/src/features/chat/text-formatter.ts
 !/src/features/chat/draft-saver.ts
 !/src/features/chat/modern-web-chat.ts

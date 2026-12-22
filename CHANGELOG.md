@@ -1,5 +1,14 @@
 # Studio.lab Changelog
 
+## v2.3.1
+
+**Community Issue Fixes: Advanced Run Settings, Daily Limit Tracker & Turn Colors**
+
+* **Fixed (#12):** `Default Profile` (`__sl_captureProfile` / `__sl_applyProfile`) now captures and restores 8 writable scalar advanced run settings (`topP`, `topK`, `maxOutputTokens`, `thinkingLevel`, `thinkingBudget`, `seed`, `mediaResolution`, `responseMimeType`) with type and range checks alongside `model`, `temperature`, `tools`, and `systemInstructions`.
+* **Added / Restored (#11, #4):** Restored `Daily limit tracker` (`src/features/chat/limit-tracker.ts`, originally added in `f39bcb6` and dropped in `ddf432e`) under **Settings → Data & tools**, off by default. Counts per-model requests locally per Pacific day, safely renders model names via `textContent`, supports editable daily caps, closes its popover on `Escape`/outside click, and listens for real HTTP `429` quota signals from `interceptor.ts`.
+* **Added (#8):** Added `Response background colors` (`src/features/chat/turn-colors.ts`) under **Settings → Chat**, off by default, allowing separate `#rrggbb` background colors for user and model turns on Google's native Classic and Bubble layouts without enabling New layout.
+* **Note:** Verified on live Google AI Studio (`en.25DnvBi45A4.2018.O`) and by the automated test suite.
+
 ## v2.3.0
 
 **TypeScript Migration, Google AI Studio Dec 2026 Compatibility & Restored Settings Appearance**
