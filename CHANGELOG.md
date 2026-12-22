@@ -13,7 +13,7 @@
 
 **TypeScript Migration, Google AI Studio Dec 2026 Compatibility & Restored Settings Appearance**
 
-* **Changed:** Migrated extension source into `src/` (TypeScript, built via `build/build.mjs` and esbuild into `dist/`), separated stylesheets into `styles/`, updated `account/*.html` entry points, expanded `rules/telemetry-rules.json` to 34 rules, and updated `AUTHORS` and `LICENSE` (Studio.lab Noncommercial License 1.0).
+* **Changed:** Migrated extension source into `src/` (TypeScript, built via `build/build.mjs` and esbuild into `dist/`), separated stylesheets into `styles/`, updated `account/*.html` entry points, expanded `rules/telemetry-rules.json` to 34 rules, and updated `AUTHORS` and `LICENSE` (Studio.lab License).
 * **Changed:** Restored the original GitHub-style Settings appearance and palette (`#1f1f1f`, flat 9-tab navigation, original colored icons, `account` and `catalog` stylesheets) while retaining TypeScript types, route normalization, DOM health reporting, and `Ctrl/Cmd+K` search.
 * **Fixed:** Adapted to Google AI Studio build `en.25DnvBi45A4.2018.O` (Dec 22, 2026):
   * `native-settings`: added `.setting-row` support for the redesigned tabbed `ms-user-settings-dialog` (`General`, `Playground`, `Build`, `Privacy`), hid its duplicate close button inside Studio.lab, yielded one task before re-triggering the Settings button to clear the HTML `click in progress` flag, temporarily un-inerted `app-root` and `.cdk-overlay-container` while opening, and prevented `restoreInert` from re-inerting after disposal.
