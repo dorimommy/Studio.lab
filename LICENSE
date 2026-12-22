@@ -1,201 +1,220 @@
-                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
+Studio.lab Noncommercial License 1.0
 
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+Copyright (c) 2026 Dorimommy and the Studio.lab Authorized Authors
+(see AUTHORS)
+Repository: https://github.com/dorimommy/Studio.lab
 
-   1. Definitions.
+Notice of Origin: This is a custom source-available license adapted in
+structure from the PolyForm Noncommercial License 1.0.0, with additional
+open-source reciprocity, anti-obfuscation, and extended patent terms.
+This is not an official PolyForm license and is not affiliated with or
+endorsed by the PolyForm Project.
 
-      "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
+========================================================================
 
-      "Licensor" shall mean the copyright owner or entity authorized by
-      the copyright owner that is granting the License.
+1. Acceptance
 
-      "Legal Entity" shall mean the union of the acting entity and all
-      other entities that control, are controlled by, or are under common
-      control with that entity. For the purposes of this definition,
-      "control" means (i) the power, direct or indirect, to cause the
-      direction or management of such entity, whether by contract or
-      otherwise, or (ii) ownership of fifty percent (50%) or more of the
-      outstanding shares, or (iii) beneficial ownership of such entity.
+In order to receive any license under these terms, you must agree to
+them. Downloading, installing, running, copying, modifying, or
+distributing the Software constitutes your agreement to all terms of
+this license. If you do not agree, you have no license to the Software.
 
-      "You" (or "Your") shall mean an individual or Legal Entity
-      exercising permissions granted by this License.
+2. Definitions
 
-      "Source" form shall mean the preferred form for making modifications,
-      including but not limited to software source code, documentation
-      source, and configuration files.
+"Authorized Authors" means Dorimommy together with the core project
+contributors explicitly listed in the official AUTHORS file published
+in the official Studio.lab repository
+(https://github.com/dorimommy/Studio.lab) as approved by Dorimommy.
+Editing or adding names to AUTHORS in a fork or third-party copy does
+not grant Authorized Author or Licensor status.
 
-      "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
-      not limited to compiled object code, generated documentation,
-      and conversions to other media types.
+"Licensor" means the Authorized Authors collectively and each
+Authorized Author individually with respect to the reserved rights
+described in this license.
 
-      "Work" shall mean the work of authorship, whether in Source or
-      Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
+"Software" means the Studio.lab extension, source code, compiled or
+bundled scripts, stylesheets, assets, and documentation made available
+by Licensor under this license, excluding third-party components noted
+in Section 11.
 
-      "Derivative Works" shall mean any work, whether in Source or Object
-      form, that is based on (or derived from) the Work and for which the
-      editorial revisions, annotations, elaborations, or other modifications
-      represent, as a whole, an original work of authorship. For the purposes
-      of this License, Derivative Works shall not include works that remain
-      separable from, or merely link (or bind by name) to the interfaces of,
-      the Work and Derivative Works thereof.
+"Derivative Work" means any work based upon or derived from the
+Software, including forks, modifications, translations, ports, or
+other projects that incorporate all or any substantial portion of the
+Software's code.
 
-      "Contribution" shall mean any work of authorship, including
-      the original version of the Work and any modifications or additions
-      to that Work or Derivative Works thereof, that is intentionally
-      submitted to Licensor for inclusion in the Work by the copyright owner
-      or by an individual or Legal Entity authorized to submit on behalf of
-      the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
-      to the Licensor or its representatives, including but not limited to
-      communication on electronic mailing lists, source code control systems,
-      and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
-      excluding communication that is conspicuously marked or otherwise
-      designated in writing by the copyright owner as "Not a Contribution."
+"Corresponding Source" means the complete, human-readable, unencrypted,
+and unobfuscated preferred form of the code for making modifications,
+together with all build scripts, schemas, and configuration files
+needed to reproduce the distributed build.
 
-      "Contributor" shall mean Licensor and any individual or Legal Entity
-      on behalf of whom a Contribution has been received by Licensor and
-      subsequently incorporated within the Work.
+"Contribution" means any bug fix, patch, code, documentation, or
+modification intentionally submitted to Licensor or to the official
+Studio.lab repository for inclusion in the Software.
 
-   2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
+3. Copyright License and Permitted Noncommercial Purposes
 
-   3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      (except as stated in this section) patent license to make, have made,
-      use, offer to sell, sell, import, and otherwise transfer the Work,
-      where such license applies only to those patent claims licensable
-      by such Contributor that are necessarily infringed by their
-      Contribution(s) alone or by combination of their Contribution(s)
-      with the Work to which such Contribution(s) was submitted. If You
-      institute patent litigation against any entity (including a
-      cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
-      or contributory patent infringement, then any patent licenses
-      granted to You under this License for that Work shall terminate
-      as of the date such litigation is filed.
+Subject to your strict compliance with every term of this license,
+Licensor grants you a worldwide, non-exclusive, non-transferable,
+royalty-free copyright license to use, inspect, test, modify, and
+redistribute the Software solely for Permitted Noncommercial Purposes.
 
-   4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in any medium, with or without
-      modifications, and in Source or Object form, provided that You
-      meet the following conditions:
+Permitted Noncommercial Purposes include:
+  (a) Personal, educational, academic, nonprofit, or charitable use
+      that is not primarily intended for or directed toward commercial
+      advantage, monetary compensation, paid access, ad-monetized
+      distribution, or commercial service offerings;
+  (b) Inspecting the Software, testing, searching for bugs or security
+      vulnerabilities, and submitting bug reports, security disclosures
+      (as described in SECURITY.md), or pull requests to the official
+      Studio.lab repository on GitHub.
 
-      (a) You must give any other recipients of the Work or
-          Derivative Works a copy of this License; and
+Commercial Use Prohibited: You may not use, distribute, bundle, host,
+or exploit the Software or any Derivative Work for commercial purposes
+without a separate written commercial license from Licensor.
 
-      (b) You must cause any modified files to carry prominent notices
-          stating that You changed the files; and
+4. Mandatory Open Source and Prohibition on Obfuscation (Third Parties)
 
-      (c) You must retain, in the Source form of any Derivative Works
-          that You distribute, all copyright, patent, trademark, and
-          attribution notices from the Source form of the Work,
-          excluding those notices that do not pertain to any part of
-          the Derivative Works; and
+If you distribute, publish, share, or embed the Software or any
+Derivative Work in another project, you MUST comply with all of the
+following conditions:
 
-      (d) If the Work includes a "NOTICE" text file as part of its
-          distribution, then any Derivative Works that You distribute must
-          include a readable copy of the attribution notices contained
-          within such NOTICE file, excluding those notices that do not
-          pertain to any part of the Derivative Works, in at least one
-          of the following places: within a NOTICE text file distributed
-          as part of the Derivative Works; within the Source form or
-          documentation, if provided along with the Derivative Works; or,
-          within a display generated by the Derivative Works, if and
-          wherever such third-party notices normally appear. The contents
-          of the NOTICE file are for informational purposes only and
-          do not modify the License. You may add Your own attribution
-          notices within Derivative Works that You distribute, alongside
-          or as an addendum to the NOTICE text from the Work, provided
-          that such additional attribution notices cannot be construed
-          as modifying the License.
+  (a) No Closing Source: You may not distribute or make available the
+      Software or any Derivative Work as closed-source or proprietary
+      software, nor withhold its Corresponding Source.
+  (b) No Obfuscation: You may not obfuscate, encrypt, pack, encode,
+      flatten control flow, inject anti-debugging traps, or otherwise
+      deliberately obscure the code of the Software or any Derivative
+      Work, nor distribute minified or compiled artifacts without
+      simultaneously providing the complete, matching, unobfuscated
+      Corresponding Source.
+  (c) Share-Alike Reciprocity: Any Derivative Work or project that
+      incorporates code from the Software must be distributed with its
+      complete Corresponding Source, free of charge, under this exact
+      license (Studio.lab Noncommercial License 1.0), with no additional
+      technical or legal restrictions that limit inspection or
+      noncommercial reuse.
 
-      You may add Your own copyright statement to Your modifications and
-      may provide additional or different license terms and conditions
-      for use, reproduction, or distribution of Your modifications, or
-      for any such Derivative Works as a whole, provided Your use,
-      reproduction, and distribution of the Work otherwise complies with
-      the conditions stated in this License.
+Licensor Reserved Rights: The restrictions in Sections 3 and 4 apply to
+licensees and third-party projects only. Each Authorized Author listed
+in the official AUTHORS file holds equal reserved Licensor rights with
+respect to the Software and is not bound by the noncommercial,
+open-source, or anti-obfuscation restrictions of this license —
+including the right to publish builds in minified, compiled, or
+obfuscated form and to exercise or grant separate or commercial rights.
 
-   5. Submission of Contributions. Unless You explicitly state otherwise,
-      any Contribution intentionally submitted for inclusion in the Work
-      by You to the Licensor shall be under the terms and conditions of
-      this License, without any additional terms or conditions.
-      Notwithstanding the above, nothing herein shall supersede or modify
-      the terms of any separate license agreement you may have executed
-      with Licensor regarding such Contributions.
+5. Extended Patent Rights
 
-   6. Trademarks. This License does not grant permission to use the trade
-      names, trademarks, service marks, or product names of the Licensor,
-      except as required for reasonable and customary use in describing the
-      origin of the Work and reproducing the content of the NOTICE file.
+  5.1 Noncommercial Patent License
+  Subject to your full compliance with this license (including Sections
+  3 and 4), Licensor grants you a worldwide, non-exclusive,
+  non-transferable, royalty-free patent license under Licensor's
+  Licensable Patent Claims — meaning patent claims owned, controlled,
+  or licensable by Licensor (now or in the future) that are necessarily
+  infringed by the Software alone or by its normal execution inside a
+  supported web browser environment — solely to make, have made, use,
+  modify, and redistribute the Software for Permitted Noncommercial
+  Purposes.
 
-   7. Disclaimer of Warranty. Unless required by applicable law or
-      agreed to in writing, Licensor provides the Work (and each
-      Contributor provides its Contributions) on an "AS IS" BASIS,
-      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-      implied, including, without limitation, any warranties or conditions
-      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-      PARTICULAR PURPOSE. You are solely responsible for determining the
-      appropriateness of using or redistributing the Work and assume any
-      risks associated with Your exercise of permissions under this License.
+  5.2 Scope and Reservation of Commercial Patent Rights
+  The patent license in Section 5.1 applies strictly to compliant,
+  unobfuscated, open-source Noncommercial use. No patent license
+  (express, implied, or by estoppel) is granted for:
+    (a) any commercial use, sale, offer for sale, import for commercial
+        use, or paid distribution;
+    (b) any closed-source or obfuscated third-party Derivative Work;
+    (c) any modification or combination created by you or a third party
+        that causes patent infringement not present in the unmodified
+        Software.
+  Licensor expressly reserves all other patent rights.
 
-   8. Limitation of Liability. In no event and under no legal theory,
-      whether in tort (including negligence), contract, or otherwise,
-      unless required by applicable law (such as deliberate and grossly
-      negligent acts) or agreed to in writing, shall any Contributor be
-      liable to You for damages, including any direct, indirect, special,
-      incidental, or consequential damages of any character arising as a
-      result of this License or out of the use or inability to use the
-      Work (including but not limited to damages for loss of goodwill,
-      work stoppage, computer failure or malfunction, or any and all
-      other commercial damages or losses), even if such Contributor
-      has been advised of the possibility of such damages.
+  5.3 Extended Defensive Patent Termination
+  If you — or any affiliate, parent, subsidiary, or entity under common
+  control with you — directly or indirectly initiate, assert, or join
+  any patent infringement lawsuit, claim, counterclaim, cross-claim, or
+  administrative proceeding (other than a purely defensive counterclaim
+  in response to an unrelated patent suit brought against you first)
+  alleging that the Software, any Contribution, any official Studio.lab
+  release, or the combination of the Software with a supported browser
+  or target platform infringes any patent, then ALL copyright and
+  patent licenses granted to you under this license terminate
+  automatically and permanently as of the date such action is filed.
 
-   9. Accepting Warranty or Additional Liability. While redistributing
-      the Work or Derivative Works thereof, You may choose to offer,
-      and charge a fee for, acceptance of support, warranty, indemnity,
-      or other liability obligations and/or rights consistent with this
-      License. However, in accepting such obligations, You may act only
-      on Your own behalf and on Your sole responsibility, not on behalf
-      of any other Contributor, and only if You agree to indemnify,
-      defend, and hold each Contributor harmless for any liability
-      incurred by, or claims asserted against, such Contributor by reason
-      of your accepting any such warranty or additional liability.
+  5.4 Contributor Copyright and Patent Grant
+  Unless expressly agreed otherwise in writing by Licensor, by
+  intentionally submitting any Contribution to Licensor or the official
+  Studio.lab repository, you grant Licensor a perpetual, worldwide,
+  non-exclusive, irrevocable, royalty-free, transferable, and
+  sublicensable copyright and patent license (under any patent claims
+  necessarily infringed by your Contribution alone or in combination
+  with the Software) to use, reproduce, modify, compile, obfuscate,
+  distribute, and relicense your Contribution under any terms,
+  including both noncommercial and commercial releases of Studio.lab.
 
-   END OF TERMS AND CONDITIONS
+6. Required Notices and Attribution
 
-   APPENDIX: How to apply the Apache License to your work.
+Whenever you reproduce, modify, or redistribute the Software or any
+Derivative Work, you must:
+  (a) provide every recipient with a complete, unmodified copy of this
+      license and the official AUTHORS file;
+  (b) retain all copyright, patent, attribution, and license notices
+      from the Software (including "Copyright (c) 2026 Dorimommy and
+      the Studio.lab Authorized Authors");
+  (c) clearly mark any modified files with prominent notices stating
+      that you changed the files and the date of the change;
+  (d) include a clear attribution link to the official repository:
+      https://github.com/dorimommy/Studio.lab.
 
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "[]"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
+7. No Trademark Rights and No Impersonation
 
-   Copyright 2026 Dorimommy
+This license does not grant permission to use the trade names,
+trademarks, service marks, product names ("Studio.lab"), handles
+(including "Dorimommy" and the names of Authorized Authors), logos, or
+visual branding of Licensor, except as strictly required for factual
+attribution under Section 6. You may not present a fork or Derivative
+Work as an official release or imply endorsement by Licensor.
 
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
+8. Termination and Cure
 
-       http://www.apache.org/licenses/LICENSE-2.0
+If you violate any term of this license, all rights granted to you
+terminate automatically.
+  (a) For a first-time, unintentional failure to include required
+      notices under Section 6, your license will be reinstated if you
+      fully cure the violation within 30 days of discovering it or
+      receiving notice from Licensor.
+  (b) Any breach of Section 3 (Commercial Use), Section 4 (Closed
+      Source / Obfuscation), or Section 5.3 (Patent Retaliation)
+      terminates your license immediately and permanently unless
+      Licensor expressly reinstates it in writing.
 
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
+9. Fair Use and Statutory Rights
+
+You may have "fair use", "fair dealing", or other statutory rights
+under applicable law that cannot be restricted by contract. This
+license does not limit those mandatory statutory rights.
+
+10. Disclaimer of Warranty and Limitation of Liability
+
+AS FAR AS THE LAW ALLOWS, THE SOFTWARE COMES "AS IS", WITHOUT ANY
+WARRANTY OR CONDITION OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+WITHOUT LIMITATION ANY WARRANTIES OF TITLE, NON-INFRINGEMENT,
+MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+
+AS FAR AS THE LAW ALLOWS, LICENSOR AND CONTRIBUTORS WILL NOT BE LIABLE
+TO YOU FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR
+EXEMPLARY DAMAGES OF ANY KIND ARISING OUT OF OR RELATED TO THIS LICENSE
+OR THE USE OR INABILITY TO USE THE SOFTWARE, UNDER ANY LEGAL THEORY,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+11. Third-Party Components
+
+Third-party assets distributed within this repository remain governed
+by their own respective licenses, which take precedence for those
+specific files. In particular, bundled fonts and icon fonts located in
+account/fonts/ are licensed under their accompanying license files
+(such as SIL Open Font License 1.1 and Apache License 2.0).
+
+12. Commercial Licensing and Contact
+
+For commercial licensing inquiries, special permissions, or license
+questions, contact Licensor via the official repository:
+https://github.com/dorimommy/Studio.lab

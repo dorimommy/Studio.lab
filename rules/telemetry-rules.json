@@ -1,61 +1,47 @@
 [
   {
     "id": 1,
-    "priority": 1,
+    "priority": 5,
     "action": {
       "type": "block"
     },
     "condition": {
-      "urlFilter": "||play.google.com/log",
+      "urlFilter": "||play.google.com/log^",
       "initiatorDomains": [
         "aistudio.google.com"
       ],
       "resourceTypes": [
         "xmlhttprequest",
         "ping",
+        "image",
+        "script",
         "other"
       ]
     }
   },
   {
     "id": 2,
-    "priority": 1,
+    "priority": 5,
     "action": {
       "type": "block"
     },
     "condition": {
-      "urlFilter": "||region1.google-analytics.com",
+      "urlFilter": "||play.googleapis.com/log^",
       "initiatorDomains": [
         "aistudio.google.com"
       ],
       "resourceTypes": [
         "xmlhttprequest",
         "ping",
+        "image",
+        "script",
         "other"
       ]
     }
   },
   {
-    "id": 4,
-    "priority": 1,
-    "action": {
-      "type": "block"
-    },
-    "condition": {
-      "urlFilter": "||aistudio.google.com/_/MakerSuite/cspreport",
-      "initiatorDomains": [
-        "aistudio.google.com"
-      ],
-      "resourceTypes": [
-        "xmlhttprequest",
-        "ping",
-        "other"
-      ]
-    }
-  },
-  {
-    "id": 5,
-    "priority": 1,
+    "id": 3,
+    "priority": 5,
     "action": {
       "type": "block"
     },
@@ -68,13 +54,14 @@
         "xmlhttprequest",
         "ping",
         "image",
+        "script",
         "other"
       ]
     }
   },
   {
-    "id": 6,
-    "priority": 1,
+    "id": 4,
+    "priority": 5,
     "action": {
       "type": "block"
     },
@@ -91,48 +78,108 @@
     }
   },
   {
-    "id": 7,
-    "priority": 1,
+    "id": 5,
+    "priority": 5,
     "action": {
       "type": "block"
     },
     "condition": {
-      "urlFilter": "||www.googletagmanager.com",
+      "urlFilter": "||www.google.com/gen_204",
       "initiatorDomains": [
         "aistudio.google.com"
       ],
       "resourceTypes": [
-        "script",
         "xmlhttprequest",
         "ping",
         "image",
+        "script",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 6,
+    "priority": 5,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||www.google.com/client_204",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "script",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 7,
+    "priority": 5,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||www.gstatic.com/gen_204",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "script",
         "other"
       ]
     }
   },
   {
     "id": 8,
-    "priority": 1,
+    "priority": 5,
     "action": {
       "type": "block"
     },
     "condition": {
-      "urlFilter": "||www.google-analytics.com",
+      "urlFilter": "||www.gstatic.com/generate_204",
       "initiatorDomains": [
         "aistudio.google.com"
       ],
       "resourceTypes": [
-        "script",
         "xmlhttprequest",
         "ping",
         "image",
+        "script",
         "other"
       ]
     }
   },
   {
     "id": 9,
-    "priority": 1,
+    "priority": 5,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||aistudio.google.com/gen_204",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "script",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 10,
+    "priority": 5,
     "action": {
       "type": "block"
     },
@@ -145,13 +192,73 @@
         "xmlhttprequest",
         "ping",
         "image",
+        "script",
         "other"
       ]
     }
   },
   {
-    "id": 10,
-    "priority": 1,
+    "id": 11,
+    "priority": 5,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||csi.gstatic.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 12,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "regexFilter": "^https://aistudio\\.google\\.com/_[^/]*/[^/]+/(cspreport|jserror|errorreport|batchlog)",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "isUrlFilterCaseSensitive": false,
+      "resourceTypes": [
+        "csp_report",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 13,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||csp.withgoogle.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "csp_report",
+        "xmlhttprequest",
+        "ping",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 14,
+    "priority": 4,
     "action": {
       "type": "block"
     },
@@ -170,8 +277,153 @@
     }
   },
   {
-    "id": 11,
-    "priority": 1,
+    "id": 15,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||feedback.google.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "script",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 16,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||surveys.google.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 17,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||www.gstatic.com/feedback/",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 18,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||www.google.com/tools/feedback/",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 19,
+    "priority": 3,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||google-analytics.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 20,
+    "priority": 3,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||analytics.google.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 21,
+    "priority": 3,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||googletagmanager.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 22,
+    "priority": 3,
     "action": {
       "type": "block"
     },
@@ -183,13 +435,15 @@
       "resourceTypes": [
         "xmlhttprequest",
         "ping",
+        "image",
+        "script",
         "other"
       ]
     }
   },
   {
-    "id": 12,
-    "priority": 1,
+    "id": 23,
+    "priority": 3,
     "action": {
       "type": "block"
     },
@@ -201,6 +455,220 @@
       "resourceTypes": [
         "xmlhttprequest",
         "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 24,
+    "priority": 3,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||www.google.com/rmkt/",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 25,
+    "priority": 3,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||www.google.com/ads/",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "script",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 26,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||googleadservices.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 27,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||googlesyndication.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 28,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||doubleclick.net",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "script",
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "sub_frame",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 29,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||signal-pa.clients6.google.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 30,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||scone-pa.clients6.google.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 32,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||firebaselogging-pa.googleapis.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 33,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||app-measurement.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "image",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 34,
+    "priority": 2,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||firebase-settings.crashlytics.com",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "xmlhttprequest",
+        "ping",
+        "other"
+      ]
+    }
+  },
+  {
+    "id": 35,
+    "priority": 4,
+    "action": {
+      "type": "block"
+    },
+    "condition": {
+      "urlFilter": "||aistudio.google.com/_/MakerSuite/cspreport",
+      "initiatorDomains": [
+        "aistudio.google.com"
+      ],
+      "resourceTypes": [
+        "csp_report",
+        "xmlhttprequest",
+        "ping",
+        "image",
         "other"
       ]
     }

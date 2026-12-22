@@ -1,5 +1,19 @@
 # Studio.lab Changelog
 
+## v2.3.0
+
+**TypeScript Migration, Google AI Studio Dec 2026 Compatibility & Restored Settings Appearance**
+
+* **Changed:** Migrated extension source into `src/` (TypeScript, built via `build/build.mjs` and esbuild into `dist/`), separated stylesheets into `styles/`, updated `account/*.html` entry points, expanded `rules/telemetry-rules.json` to 34 rules, and updated `AUTHORS` and `LICENSE` (Studio.lab Noncommercial License 1.0).
+* **Changed:** Restored the original GitHub-style Settings appearance and palette (`#1f1f1f`, flat 9-tab navigation, original colored icons, `account` and `catalog` stylesheets) while retaining TypeScript types, route normalization, DOM health reporting, and `Ctrl/Cmd+K` search.
+* **Fixed:** Adapted to Google AI Studio build `en.25DnvBi45A4.2018.O` (Dec 22, 2026):
+  * `native-settings`: added `.setting-row` support for the redesigned tabbed `ms-user-settings-dialog` (`General`, `Playground`, `Build`, `Privacy`), hid its duplicate close button inside Studio.lab, yielded one task before re-triggering the Settings button to clear the HTML `click in progress` flag, temporarily un-inerted `app-root` and `.cdk-overlay-container` while opening, and prevented `restoreInert` from re-inerting after disposal.
+  * `initial-chat-render` / `progressive-chat-render`: recognized rotated Ivy exports (`_.Qe`, `_.Oe`, `_.P`, `metadata.oa`), stopped wrapping rotated helpers (`_.ne`, `_.me`, `_.x`), tightened the `_.Qe` closure signature check, and exited `waiting` cleanly as `unsupported` when native templates change.
+  * `word-counter`: added Bubble-layout fallback when `.author-label` is absent (skipping `.activity-trace-turn`, anchoring to `.turn-footer` or `.chat-turn-container`, and restricting next-turn label handoff to `placement === 'header'`).
+  * `account` / `catalog`: added a `setTimeout` fallback alongside `requestAnimationFrame` for embedded iframe height reporting, guarded for sandboxed environments without timer globals.
+  * Retained `/u/<n>/` multi-account route support, interceptor/stream recovery hardening, positional JSPB `ListModels` decoding, `FinishReason = 16` (`NO_IMAGE`) preservation, welcome cleanup, and hidden composer button `visibility: hidden` fixes.
+* **Note:** Verified live on Google AI Studio (`en.25DnvBi45A4.2018.O`) and by the automated test suite.
+
 ## v2.2.2
 
 **SDK Testing — internal @studiolab/core migration**

@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "Studio.lab",
-  "version": "2.2.2",
-  "version_name": "2.2.2",
+  "version": "2.3.0",
+  "version_name": "2.3.0",
   "description": "Unofficial progressive chat loading, response recovery, and workspace extension for Google AI Studio.",
   "permissions": [
     "storage",
@@ -37,7 +37,7 @@
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "dist/background.js"
   },
   "content_security_policy": {
     "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; img-src 'self' data:; connect-src https://api.github.com https://jkozjzitetlhbtacvuby.supabase.co; base-uri 'none'; frame-ancestors 'self' https://aistudio.google.com; form-action 'none'"
@@ -50,11 +50,11 @@
       "js": [
         "dist/core-main.js",
         "dist/answers-main.js",
-        "modules/initial-chat-render.js",
-        "modules/progressive-chat-render.js",
-        "modules/early-chat-visibility.js",
-        "interceptor.js",
-        "rpc-transport.js"
+        "dist/main/initial-chat-render.js",
+        "dist/main/progressive-chat-render.js",
+        "dist/main/early-chat-visibility.js",
+        "dist/main/interceptor.js",
+        "dist/main/rpc-transport.js"
       ],
       "run_at": "document_start",
       "world": "MAIN"
@@ -66,42 +66,42 @@
       "js": [
         "dist/core.js",
         "dist/answers.js",
-        "modules/registry.js",
-        "account/catalog-schema.js",
-        "modules/i18n-system.js",
-        "modules/theme-i18n.js",
-        "modules/theme-images.js",
-        "modules/theme-presets.js",
-        "modules/theme-engine.js",
-        "modules/theme-editor-ui.js",
-        "modules/settings-select.js",
-        "modules/custom-theme.js",
-        "modules/initial-chat-render-settings.js",
-        "modules/response-recovery.js",
-        "modules/optimizer-smart.js",
-        "modules/optimizer-hard.js",
-        "modules/chat-cleanup.js",
-        "modules/response-history.js",
-        "modules/chat-export.js",
-        "modules/scroll-bottom.js",
-        "modules/word-counter.js",
-        "modules/text-formatter.js",
-        "modules/modern-web-chat.js",
-        "modules/interactive-answers.js",
-        "modules/telemetry-blocker.js",
-        "modules/ui-cleaner.js",
-        "modules/default-profile.js",
-        "modules/draft-saver.js",
-        "modules/native-settings.js",
-        "content.js"
+        "dist/registry.js",
+        "dist/catalog-schema.js",
+        "dist/features/settings/i18n-system.js",
+        "dist/features/theme/theme-i18n.js",
+        "dist/features/theme/theme-images.js",
+        "dist/features/theme/theme-presets.js",
+        "dist/features/theme/theme-engine.js",
+        "dist/features/theme/theme-editor-ui.js",
+        "dist/features/settings/settings-select.js",
+        "dist/features/theme/custom-theme.js",
+        "dist/features/settings/initial-chat-render-settings.js",
+        "dist/features/chat/response-recovery.js",
+        "dist/features/chat/optimizer-smart.js",
+        "dist/features/chat/optimizer-hard.js",
+        "dist/features/chat/chat-cleanup.js",
+        "dist/features/chat/response-history.js",
+        "dist/features/export/chat-export.js",
+        "dist/features/chat/scroll-bottom.js",
+        "dist/features/chat/word-counter.js",
+        "dist/features/chat/text-formatter.js",
+        "dist/features/chat/modern-web-chat.js",
+        "dist/features/answers/interactive-answers.js",
+        "dist/features/settings/telemetry-blocker.js",
+        "dist/features/settings/ui-cleaner.js",
+        "dist/features/settings/default-profile.js",
+        "dist/features/chat/draft-saver.js",
+        "dist/features/settings/native-settings.js",
+        "dist/shell.js"
       ],
       "css": [
-        "modules/design-tokens.css",
-        "sl-panel.css",
-        "modules/settings-select.css",
-        "modules/chat-tools.css",
-        "modules/interactive-answers.css",
-        "modules/theme-editor.css"
+        "styles/design-tokens.css",
+        "styles/sl-panel.css",
+        "styles/settings-select.css",
+        "styles/chat-tools.css",
+        "styles/interactive-answers.css",
+        "styles/theme-editor.css"
       ],
       "run_at": "document_start"
     }
@@ -112,7 +112,7 @@
         "images/SL_logotype.svg",
         "images/SL_PFP_64.png",
         "images/update-space.webp",
-        "modules/modern-web-chat.css",
+        "styles/modern-web-chat.css",
         "account/fonts/inter-latin.woff2",
         "stylelab/cartoon-pixel.stylelab",
         "stylelab/winter-frost.stylelab",

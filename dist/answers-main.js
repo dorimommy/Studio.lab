@@ -1,3 +1,4 @@
+"use strict";
 var StudioLabAnswerGeneration = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -17,13 +18,13 @@ var StudioLabAnswerGeneration = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // packages/answers/src/generation.js
+  // src/sdk/answers/generation.ts
   var generation_exports = {};
   __export(generation_exports, {
     rewriteRequest: () => rewriteRequest
   });
 
-  // packages/answers/src/schema.js
+  // src/sdk/answers/schema.ts
   var LIMITS = Object.freeze({
     source: 262144,
     blocks: 16,
@@ -46,7 +47,7 @@ Supported blocks:
 Expressions are finite numbers, {"field":"numeric-or-checkbox-key"}, or {"op":"add|subtract|multiply|divide|min|max|round","args":[expressions]}. Use one operation name, not the pipe-separated list. Subtract and divide take two arguments; round takes one value and optionally integer decimal digits 0 through 6; other operations take 2 through 12 arguments. Checkbox references use 1 for checked and 0 for unchecked. Do not reference text/select fields. No executable expressions or expression strings.
 Limits: 16 blocks per document; unique block IDs and field/column keys (start with a letter, then letters, digits, _ or -, at most 48 characters); 8 table columns, 120 table rows, 120 chart points, 12 fields and 8 outputs per form; 64 expression nodes and 8 nested expression levels; titles at most 200 characters, labels at most 120, table cells at most 1024, text fields at most 2000 and text blocks at most 12000. All numbers must have absolute value at most 1e15. Do not add undeclared properties. Keep ordinary Markdown explanation outside the fence.`;
 
-  // packages/answers/src/generation.js
+  // src/sdk/answers/generation.ts
   var MAX_BODY = 8 * 1024 * 1024;
   var MARKER = "[Studio.lab answer format v1]";
   var GUIDE = "\n\n" + MARKER + "\nUse normal Markdown for ordinary answers. Only use studiolab-ui when the user asks for or clearly benefits from an interactive table, chart or calculator. Respect the user\u2019s system instructions and requested response format; this optional display format must not override them. There is no need to make every answer interactive. Do not replace a requested code example, JSON document, plain-text answer or other exact format with an interactive document.\n" + INSTRUCTIONS;
@@ -57,9 +58,9 @@ Limits: 16 blocks per document; unique block IDs and field/column keys (start wi
     const whitespace = () => {
       while (position < raw.length && /[\t\n\r ]/.test(raw[position])) position++;
     };
-    const fail = () => {
+    function fail() {
       throw new Error("Unsupported JSON request.");
-    };
+    }
     function read(depth = 0) {
       if (++count > 2e5 || depth > 64) fail();
       whitespace();
@@ -92,7 +93,7 @@ Limits: 16 blocks per document; unique block IDs and field/column keys (start wi
           return node;
         }
         while (position < raw.length) {
-          let key;
+          let key = "";
           if (!array) {
             const token2 = read(depth + 1);
             if (token2.kind !== "string" || token2.end - token2.start > 1024) fail();
@@ -138,28 +139,28 @@ Limits: 16 blocks per document; unique block IDs and field/column keys (start wi
   }
   function nativeTextMode(raw, configuration) {
     if (absent(configuration)) return true;
-    if (configuration.kind !== "array") return false;
+    if (!configuration || configuration.kind !== "array") return false;
     const mime = configuration.items[7];
-    if (!absent(mime) && !["", "text/plain"].includes(stringValue(raw, mime))) return false;
+    if (!absent(mime) && !["", "text/plain"].includes(stringValue(raw, mime) ?? "")) return false;
     if (!absent(configuration.items[8])) return false;
     const modalities = configuration.items[14];
-    if (!absent(modalities) && (modalities.kind !== "array" || modalities.items.some((item) => item.kind !== "primitive" || item.value !== 1))) return false;
+    if (!absent(modalities) && (modalities?.kind !== "array" || modalities.items.some((item) => item.kind !== "primitive" || item.value !== 1))) return false;
     return [15, 26, 27, 31].every((index) => absent(configuration.items[index]));
   }
   function rewriteNative(raw, root) {
     if (!textModel(stringValue(raw, root.items[0])) || root.items[1]?.kind !== "array" || !root.items[1].items.length) return raw;
-    if (!root.items[1].items.every((turn) => turn.kind === "array" && turn.items[0]?.kind === "array" && turn.items[0].items.length && turn.items[0].items.every((part) => part.kind === "array") && ["user", "model"].includes(stringValue(raw, turn.items[1])))) return raw;
+    if (!root.items[1].items.every((turn) => turn.kind === "array" && turn.items[0]?.kind === "array" && turn.items[0].items.length && turn.items[0].items.every((part) => part.kind === "array") && ["user", "model"].includes(stringValue(raw, turn.items[1]) ?? ""))) return raw;
     if (![2, 6].every((index) => absent(root.items[index]) || root.items[index].kind === "array")) return raw;
     if (!absent(root.items[4]) && root.items[4].kind !== "string") return raw;
     if (!nativeTextMode(raw, root.items[3])) return raw;
     if (!absent(root.items[11]) && stringValue(raw, root.items[11]) !== "" || !absent(root.items[15])) return raw;
     const instruction = root.items[5];
     if (!absent(instruction)) {
-      if (instruction.kind !== "array" || instruction.items.length !== 2 || instruction.items[0]?.kind !== "array" || stringValue(raw, instruction.items[1]) !== "user") return raw;
+      if (!instruction || instruction.kind !== "array" || instruction.items.length !== 2 || instruction.items[0]?.kind !== "array" || stringValue(raw, instruction.items[1]) !== "user") return raw;
       const parts = instruction.items[0];
       for (const part of parts.items) {
         if (part.kind !== "array" || !absent(part.items[0]) || part.items[1]?.kind !== "string" || part.items.slice(2).some((item) => !absent(item))) return raw;
-        if (stringValue(raw, part.items[1]).includes(MARKER)) return raw;
+        if ((stringValue(raw, part.items[1]) ?? "").includes(MARKER)) return raw;
       }
       return appendArray(raw, parts, JSON.stringify([null, GUIDE]));
     }
@@ -172,15 +173,15 @@ Limits: 16 blocks per document; unique block IDs and field/column keys (start wi
     if (["cachedContent", "cached_content", "system_instruction", "generation_config"].some((key) => !absent(root.fields.get(key)))) return false;
     const configuration = root.fields.get("generationConfig");
     if (!absent(configuration)) {
-      if (configuration.kind !== "object") return false;
+      if (!configuration || configuration.kind !== "object") return false;
       const mime = configuration.fields.get("responseMimeType");
-      if (!absent(mime) && !["", "text/plain"].includes(stringValue(raw, mime))) return false;
+      if (!absent(mime) && !["", "text/plain"].includes(stringValue(raw, mime) ?? "")) return false;
       if (["responseSchema", "responseJsonSchema", "imageConfig", "speechConfig", "videoConfig"].some((key) => !absent(configuration.fields.get(key)))) return false;
       const modalities = configuration.fields.get("responseModalities");
-      if (!absent(modalities) && (modalities.kind !== "array" || modalities.items.some((item) => stringValue(raw, item) !== "TEXT"))) return false;
+      if (!absent(modalities) && (modalities?.kind !== "array" || modalities.items.some((item) => stringValue(raw, item) !== "TEXT"))) return false;
     }
     const tools = root.fields.get("toolConfig");
-    const calling = tools?.kind === "object" && tools.fields.get("functionCallingConfig");
+    const calling = tools?.kind === "object" ? tools.fields.get("functionCallingConfig") : void 0;
     if (calling?.kind === "object" && stringValue(raw, calling.fields.get("mode")) === "ANY") return false;
     return true;
   }
@@ -188,18 +189,24 @@ Limits: 16 blocks per document; unique block IDs and field/column keys (start wi
     const model = root.fields.get("model");
     if (model && !textModel(stringValue(raw, model))) return raw;
     const contents = root.fields.get("contents");
-    if (contents?.kind !== "array" || !contents.items.length || !contents.items.every((content) => content.kind === "object" && content.fields.get("parts")?.kind === "array" && content.fields.get("parts").items.length && content.fields.get("parts").items.every((part) => part.kind === "object") && (absent(content.fields.get("role")) || ["user", "model"].includes(stringValue(raw, content.fields.get("role")))))) return raw;
+    if (contents?.kind !== "array" || !contents.items.length || !contents.items.every((content) => {
+      if (content.kind !== "object") return false;
+      const parts = content.fields.get("parts");
+      if (parts?.kind !== "array" || !parts.items.length || !parts.items.every((part) => part.kind === "object")) return false;
+      const role = content.fields.get("role");
+      return absent(role) || ["user", "model"].includes(stringValue(raw, role) ?? "");
+    })) return raw;
     if (!restTextMode(raw, root)) return raw;
     const instruction = root.fields.get("systemInstruction");
     if (!absent(instruction)) {
-      if (instruction.kind !== "object" || [...instruction.fields.keys()].some((key) => !["parts", "role"].includes(key))) return raw;
+      if (!instruction || instruction.kind !== "object" || [...instruction.fields.keys()].some((key) => !["parts", "role"].includes(key))) return raw;
       const role = instruction.fields.get("role");
-      if (!absent(role) && !["user", "system"].includes(stringValue(raw, role))) return raw;
+      if (!absent(role) && !["user", "system"].includes(stringValue(raw, role) ?? "")) return raw;
       const parts = instruction.fields.get("parts");
       if (parts?.kind !== "array") return raw;
       for (const part of parts.items) {
         if (part.kind !== "object" || part.fields.size !== 1 || part.fields.get("text")?.kind !== "string") return raw;
-        if (stringValue(raw, part.fields.get("text")).includes(MARKER)) return raw;
+        if ((stringValue(raw, part.fields.get("text")) ?? "").includes(MARKER)) return raw;
       }
       return appendArray(raw, parts, JSON.stringify({ text: GUIDE }));
     }

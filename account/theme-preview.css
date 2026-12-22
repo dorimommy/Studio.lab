@@ -1,4 +1,4 @@
-/* Native GAIS baseline; modules/modern-web-chat.css owns component geometry. */
+/* Native GAIS baseline; styles/modern-web-chat.css owns component geometry. */
 @font-face { font-family: "Google Sans"; font-style: normal; font-weight: 400 700; font-display: block; src: url("fonts/google-sans-latin.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: block; src: url("fonts/inter-latin.woff2") format("woff2"); }
 @font-face { font-family: "Google Symbols"; font-style: normal; font-weight: 100 700; font-display: block; src: url("fonts/material-symbols-outlined.woff2") format("woff2"); }
@@ -172,6 +172,9 @@ body.sl-preview-nav-collapsed ms-navbar-v2 { display: none; }
   .icon-button,.code-header button { min-width: var(--sl-target-min); min-height: var(--sl-target-min); }
   .nav-item,.run-button,.account-switcher-button,.mat-mdc-select-trigger,input[type="range"] { min-height: var(--sl-target-min); }
   mat-slide-toggle { min-width: var(--sl-target-min); min-height: var(--sl-target-min); align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
 @media (forced-colors: active) {
   button:focus-visible,input:focus-visible,textarea:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
