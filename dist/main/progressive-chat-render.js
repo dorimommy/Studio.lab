@@ -73,13 +73,14 @@
   function initProgressiveChatRender() {
     if (win.__slProgressiveChatRender) return;
     const { $, observe, scope } = win.StudioLabCore;
-    const JUMP_SELECTOR = "ms-items-scrollbar [data-test-item-id], .sl-toc-dash, .sl-toc-item";
+    const JUMP_SELECTOR = "ms-scroll-rail, ms-items-scrollbar [data-test-item-id], .sl-toc-dash, .sl-toc-item";
     const SEARCH_SELECTOR = 'button[aria-label="Search (Ctrl /)"]';
     const REMAINING_ATTRIBUTE = "data-sl-older-turns";
     const BATCH_SIZE = 20;
     const layouts = [
       { ids: "d5", owner: "Ipa", element: "Ma", sideBySide: "zq", agent: "x_", groupIds: "nE", unwrap: "Wg", repeat: "Fg" },
-      { ids: "T5", owner: "Kqa", element: "Oa", sideBySide: "Tq", agent: "j0", groupIds: "yE", unwrap: "Tg", repeat: "Bg" }
+      { ids: "T5", owner: "Kqa", element: "Oa", sideBySide: "Tq", agent: "j0", groupIds: "yE", unwrap: "Tg", repeat: "Bg" },
+      { mode: "exchanges", ids: "lK", owner: "hoa", element: "jb", sideBySide: "Cy", agent: "", groupIds: "", unwrap: "", repeat: "", store: "yb", storeMap: "aa" }
     ];
     const states = /* @__PURE__ */ new Set();
     const renderIndexes = /* @__PURE__ */ new WeakMap();
@@ -458,9 +459,111 @@
       }
       const next = { owner: state.owner, ids: selected, start, count: ids.length, first: ids[start], last: ids[ids.length - 1] };
       const previous = state.committed;
+      state.hiddenCount = start;
       state.pending = next;
       state.commitPending = !previous || Object.keys(next).some((key) => next[key] !== previous[key]);
       return selected;
+    }
+    function isValidExchangeList(value) {
+      if (!Array.isArray(value)) return false;
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i];
+        if (!item || !Array.isArray(item.entries)) return false;
+      }
+      return true;
+    }
+    function countExchangeChunks(exchanges, end = exchanges.length) {
+      let sum = 0;
+      for (let i = 0; i < end; i++) sum += exchanges[i].entries.length;
+      return sum;
+    }
+    function windowExchanges(state, exchanges, start, totalChunks, hiddenChunks) {
+      let selected = exchanges;
+      if (start > 0) {
+        const cached = state.slice;
+        if (!cached || cached.length !== exchanges.length - start || cached.some((item, index) => item !== exchanges[start + index])) {
+          selected = exchanges.slice(start);
+          state.slice = selected;
+        } else {
+          selected = cached;
+        }
+      }
+      const next = {
+        owner: state.owner,
+        ids: selected,
+        start: hiddenChunks,
+        count: totalChunks,
+        first: exchanges[start],
+        last: exchanges[exchanges.length - 1]
+      };
+      const previous = state.committed;
+      state.hiddenCount = hiddenChunks;
+      state.pending = next;
+      state.commitPending = !previous || Object.keys(next).some((key) => next[key] !== previous[key]);
+      return selected;
+    }
+    function visibleExchanges(state) {
+      state.epoch();
+      const tick = state.count();
+      const exchanges = callMethod(state.context, state.layout.ids);
+      const owner = callMethod(state.context, state.layout.owner);
+      if (!Array.isArray(exchanges)) return exchanges;
+      if (state.owner !== owner) {
+        cancelPending(state);
+        state.observer?.disconnect();
+        state.observer = null;
+        state.owner = owner;
+        state.base = tick;
+        state.start = null;
+        state.hiddenCount = 0;
+        state.full = false;
+        state.cancelled = false;
+        state.route = window.location.href;
+        state.slice = null;
+        state.work = null;
+        state.costPerRow = null;
+        state.requested = 0;
+        state.olderIntent = false;
+      }
+      if (!isValidExchangeList(exchanges)) {
+        state.full = true;
+        release(state);
+        return exchanges;
+      }
+      const totalChunks = countExchangeChunks(exchanges);
+      total = totalChunks;
+      if (!enabled || !isSavedChatRoute() || state.cancelled || state.full || materializedRoute === window.location.href || callMethod(state.context, state.layout.sideBySide)) {
+        state.full = true;
+        release(state);
+        rendered = totalChunks;
+        return windowExchanges(state, exchanges, 0, totalChunks, 0);
+      }
+      if (!exchanges.length || totalChunks === 0) {
+        release(state);
+        rendered = 0;
+        return windowExchanges(state, exchanges, 0, 0, 0);
+      }
+      const targetChunks = BATCH_SIZE + Math.max(0, tick - state.base);
+      let accumulated = 0;
+      let candidate = exchanges.length - 1;
+      while (candidate > 0) {
+        accumulated += exchanges[candidate].entries.length;
+        if (accumulated >= targetChunks) break;
+        candidate--;
+      }
+      const start = Math.min(state.start ?? candidate, candidate);
+      if (start <= 0) {
+        state.start = 0;
+        release(state);
+        rendered = totalChunks;
+        return windowExchanges(state, exchanges, 0, totalChunks, 0);
+      }
+      const hiddenChunks = countExchangeChunks(exchanges, start);
+      state.start = start;
+      rendered = totalChunks - hiddenChunks;
+      states.add(state.reference);
+      watchRemoval();
+      return windowExchanges(state, exchanges, start, totalChunks, hiddenChunks);
     }
     function cacheAuthorLookup(metadata) {
       const prototype = metadata.type?.prototype;
@@ -498,6 +601,7 @@
       });
     }
     function getSelectors(metadata) {
+      if (Array.isArray(metadata?.sa)) return metadata.sa;
       if (Array.isArray(metadata?.oa)) return metadata.oa;
       if (Array.isArray(metadata?.ka)) return metadata.ka;
       if (Array.isArray(metadata?.da)) return metadata.da;
@@ -628,8 +732,19 @@
     function makeProxy(context, signal, layout) {
       if (!context || typeof WeakRef !== "function") return context;
       const descriptor = Object.getOwnPropertyDescriptor(context, layout.ids);
-      const store = context.A;
-      if (typeof context[layout.ids] !== "function" || typeof context[layout.owner] !== "function" || typeof store?.F !== "function" || descriptor && descriptor.configurable === false && descriptor.writable === false) return context;
+      const isExchangeLayout = layout.mode === "exchanges";
+      if (isExchangeLayout) {
+        const storeObj = layout.store ? context[layout.store] : void 0;
+        const storeFn = layout.storeMap ? storeObj?.[layout.storeMap] : void 0;
+        if (typeof context[layout.ids] !== "function" || typeof context[layout.owner] !== "function" || typeof context.fL !== "function" || typeof context[layout.sideBySide] !== "function" || typeof storeFn !== "function" || descriptor && descriptor.configurable === false && descriptor.writable === false) {
+          return context;
+        }
+      } else {
+        const store = context.A;
+        if (typeof context[layout.ids] !== "function" || typeof context[layout.owner] !== "function" || typeof store?.F !== "function" || descriptor && descriptor.configurable === false && descriptor.writable === false) {
+          return context;
+        }
+      }
       const state = {
         context,
         layout,
@@ -663,13 +778,21 @@
       state.reference = new WeakRef(state);
       const read = () => {
         try {
-          return visibleIds(state);
+          return isExchangeLayout ? visibleExchanges(state) : visibleIds(state);
         } catch (_) {
           state.full = true;
           release(state);
-          const ids = callMethod(context, layout.ids);
-          if (Array.isArray(ids)) total = rendered = ids.length;
-          return Array.isArray(ids) ? windowIds(state, ids, 0) : ids;
+          const raw = callMethod(context, layout.ids);
+          if (isExchangeLayout && isValidExchangeList(raw)) {
+            const totalChunks = countExchangeChunks(raw);
+            total = rendered = totalChunks;
+            return windowExchanges(state, raw, 0, totalChunks, 0);
+          }
+          if (Array.isArray(raw)) {
+            total = rendered = raw.length;
+            return isExchangeLayout ? raw : windowIds(state, raw, 0);
+          }
+          return raw;
         }
       };
       const proxy = new Proxy(context, {
@@ -774,8 +897,15 @@
       const selectors = getSelectors(metadata);
       if (!selectors || selectors.length !== 1 || JSON.stringify(selectors[0]) !== '["ms-chat-session"]' || typeof metadata.template !== "function") return null;
       const source = Function.prototype.toString.call(metadata.template).replace(/\s+/g, "");
-      if (!source.includes('"ms-autoscroll-container"') || !source.includes('"scroll"') || !source.includes('"keydown"')) return null;
-      return layouts.find((layout) => new RegExp("\\b([\\w$]+)=([\\w$]+)\\." + layout.unwrap + "\\(([\\w$]+)\\." + layout.ids + "\\(\\)\\)").test(source) && new RegExp("\\." + layout.repeat + "\\([\\w$]+\\)").test(source)) || null;
+      if (!source.includes('"ms-autoscroll-container"')) return null;
+      if (source.includes('"scroll"') && source.includes('"keydown"')) {
+        const legacy = layouts.find((layout) => layout.mode !== "exchanges" && new RegExp("\\b([\\w$]+)=([\\w$]+)\\." + layout.unwrap + "\\(([\\w$]+)\\." + layout.ids + "\\(\\)\\)").test(source) && new RegExp("\\." + layout.repeat + "\\([\\w$]+\\)").test(source));
+        if (legacy) return legacy;
+      }
+      if (source.includes('"programmaticScroll"') && /\.fL\(\)/.test(source) && /\.hoa\(\)/.test(source) && /\.Cy\(\)/.test(source) && /_\.B\(\d+,[\w$]+,2,0\)/.test(source)) {
+        return layouts.find((layout) => layout.mode === "exchanges") || null;
+      }
+      return null;
     }
     function finish(nextStatus) {
       status = nextStatus;
@@ -842,10 +972,68 @@
             }
             const template = metadata.template;
             const matchedLayout = layout;
+            const isExchangeLayout = matchedLayout.mode === "exchanges";
             try {
               cacheAuthorLookup(metadata);
             } catch (_) {
             }
+            const commitIfPending = (state, started) => {
+              if (!state) return;
+              if (state.commitPending && state.pending) {
+                const previous = state.committed;
+                const oldCount = previous && previous.owner === state.pending.owner ? previous.count - previous.start : 0;
+                const added = state.pending.count - state.pending.start - oldCount;
+                if (added > 0 && (state.start ?? 0) > 0 && !state.full) {
+                  const parentCost = now() - started;
+                  state.work = state.work ? { started: state.work.started, added: state.work.added + added, cost: state.work.cost + parentCost } : { started, added, cost: parentCost };
+                }
+                state.committed = state.pending;
+                state.commitPending = false;
+                state.revision++;
+                state.needsObserver = (state.start ?? 0) > 0 && !state.full;
+                const session = getSessionElement(state);
+                const hidden = state.hiddenCount ?? state.start ?? 0;
+                if (hidden > 0 && !state.full && enabled && state.route === window.location.href) {
+                  session?.setAttribute(REMAINING_ATTRIBUTE, String(hidden));
+                } else {
+                  session?.removeAttribute(REMAINING_ATTRIBUTE);
+                }
+                window.dispatchEvent(new CustomEvent("__sl_chatRenderCommitted"));
+              }
+              schedule(state);
+            };
+            const wrapExchangeListView = (listTemplate) => {
+              return function(rf, viewCtx) {
+                if (!(rf & 2)) return Reflect.apply(listTemplate, this, arguments);
+                const oDesc = Object.getOwnPropertyDescriptor(namespace, "O");
+                if (typeof namespace.O !== "function" || oDesc && (!oDesc.configurable || !oDesc.writable)) {
+                  return Reflect.apply(listTemplate, this, arguments);
+                }
+                const prevO = namespace.O;
+                let touchedState;
+                const started = now();
+                let complete = false;
+                const wrappedO = function() {
+                  const raw = Reflect.apply(prevO, this, arguments);
+                  if (raw && typeof raw === "object") {
+                    const state = stateByContext.get(raw);
+                    if (state) touchedState = state;
+                    const proxied = byContext.get(raw);
+                    if (proxied) return proxied;
+                  }
+                  return raw;
+                };
+                namespace.O = wrappedO;
+                try {
+                  const out = Reflect.apply(listTemplate, this, arguments);
+                  complete = true;
+                  return out;
+                } finally {
+                  if (namespace.O === wrappedO) namespace.O = prevO;
+                  if (complete && touchedState) commitIfPending(touchedState, started);
+                }
+              };
+            };
             const patched = function(flags, context) {
               if (!context || typeof context !== "object") return Reflect.apply(template, this, arguments);
               let proxy = byContext.get(context);
@@ -859,34 +1047,37 @@
               }
               const started = now();
               let complete = false;
+              const bDesc = isExchangeLayout && flags & 1 ? Object.getOwnPropertyDescriptor(namespace, "B") : void 0;
+              const canWrapB = isExchangeLayout && flags & 1 && typeof namespace.B === "function" && (!bDesc || bDesc.configurable && bDesc.writable);
+              const prevB = canWrapB ? namespace.B : null;
+              const wrappedB = prevB ? function(index, childTpl, decls, vars) {
+                const args2 = Array.from(arguments);
+                if (decls === 2 && vars === 0 && typeof childTpl === "function") {
+                  try {
+                    if (/\.lK\(\)/.test(Function.prototype.toString.call(childTpl))) {
+                      args2[1] = wrapExchangeListView(childTpl);
+                    }
+                  } catch (_) {
+                  }
+                }
+                return Reflect.apply(prevB, this, args2);
+              } : null;
+              if (wrappedB) namespace.B = wrappedB;
               try {
+                if (flags & 2 && isExchangeLayout) {
+                  const activeState = stateByContext.get(context);
+                  if (activeState) {
+                    activeState.epoch();
+                    activeState.count();
+                  }
+                }
                 const result2 = Reflect.apply(template, this, [flags, proxy]);
                 complete = true;
                 return result2;
               } finally {
+                if (wrappedB && namespace.B === wrappedB && prevB) namespace.B = prevB;
                 if (complete && flags & 2) {
-                  const state = stateByContext.get(context);
-                  if (state?.commitPending && state.pending) {
-                    const previous = state.committed;
-                    const oldCount = previous && previous.owner === state.pending.owner ? previous.count - previous.start : 0;
-                    const added = state.pending.count - state.pending.start - oldCount;
-                    if (added > 0 && (state.start ?? 0) > 0 && !state.full) {
-                      const parentCost = now() - started;
-                      state.work = state.work ? { started: state.work.started, added: state.work.added + added, cost: state.work.cost + parentCost } : { started, added, cost: parentCost };
-                    }
-                    state.committed = state.pending;
-                    state.commitPending = false;
-                    state.revision++;
-                    state.needsObserver = (state.start ?? 0) > 0 && !state.full;
-                    const session = getSessionElement(state);
-                    if ((state.start ?? 0) > 0 && !state.full && enabled && state.route === window.location.href) {
-                      session?.setAttribute(REMAINING_ATTRIBUTE, String(state.start));
-                    } else {
-                      session?.removeAttribute(REMAINING_ATTRIBUTE);
-                    }
-                    window.dispatchEvent(new CustomEvent("__sl_chatRenderCommitted"));
-                  }
-                  if (state) schedule(state);
+                  commitIfPending(stateByContext.get(context), started);
                 }
               }
             };

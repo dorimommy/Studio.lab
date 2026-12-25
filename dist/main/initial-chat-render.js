@@ -126,6 +126,7 @@
       return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     }
     function getSelectors(metadata) {
+      if (Array.isArray(metadata?.sa)) return metadata.sa;
       if (Array.isArray(metadata?.oa)) return metadata.oa;
       if (Array.isArray(metadata?.ka)) return metadata.ka;
       if (Array.isArray(metadata?.da)) return metadata.da;
@@ -148,7 +149,7 @@
       if (isForwardRefLike(source) || /\bPromise\b|__awaiter|\bGenerator\b|\.next\(|\.throw\(|Symbol\.|^\s*async\b|function\s*\*|\[[\w$]+\.index\]|Array\.isArray\(/.test(source)) {
         return false;
       }
-      if (/\b(?:type|inputs|outputs|selectors|features|metadata|ɵdir)\b|\.(?:da|ka|oa)\b/.test(source)) {
+      if (/\b(?:type|inputs|outputs|selectors|features|metadata|ɵdir)\b|\.(?:da|ka|oa|sa)\b/.test(source)) {
         return true;
       }
       if (/^function\s*\([\w$]+\)\s*\{\s*return\s+[\w$]+\(\(\)\s*=>\s*\{\s*var\s+[\w$]+\s*=\s*[\w$]+\([\w$]+\)\s*;\s*[\w$]+\([\w$]+\)\s*;\s*return\s+[\w$]+\s*;?\s*\}\)\s*;?\s*\}$/.test(normalized)) {

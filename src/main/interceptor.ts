@@ -341,7 +341,7 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
 
     getAdvancedSettings() {
       const rs = this.getRunSettingsComponent();
-      const out: Record<string, number | string> = {};
+      const out: Record<string, number | string | string[] | Array<[number, number]>> = {};
       if (!rs) return out;
       const numericKeys = ['topP', 'topK', 'maxOutputTokens', 'thinkingBudget', 'seed'];
       for (const key of numericKeys) {
@@ -364,11 +364,36 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
           } catch (_) {}
         }
       }
+      // Check readable scalar signals plus verified non-scalar signals (stopSequences / safetySettings).
       const mimeSig = rs.responseMimeType;
       if (typeof mimeSig === 'function' && typeof mimeSig.set === 'function') {
         try {
           const val = mimeSig();
           if (typeof val === 'string' && val.length > 0 && val.length <= 128) out.responseMimeType = val;
+        } catch (_) {}
+      }
+      // stopSequences is verified as Mq() in en.0DDglGJE4PA.2018.O (Dec 25); accept unminified fallback too.
+      const stopSig = typeof rs.stopSequences === 'function' && typeof rs.stopSequences.set === 'function'
+        ? rs.stopSequences
+        : (typeof rs.Mq === 'function' && typeof rs.Mq.set === 'function' && Array.isArray(rs.Mq()) ? rs.Mq : null);
+      if (stopSig) {
+        try {
+          const list = stopSig();
+          if (Array.isArray(list) && list.length <= 20 && list.every(s => typeof s === 'string' && s.length <= 256)) {
+            out.stopSequences = list.slice();
+          }
+        } catch (_) {}
+      }
+      // SafetySettings proto elements store [null, null, category, threshold] in .oi (Dec 25).
+      const safetySig = rs.safetySettings;
+      if (typeof safetySig === 'function' && typeof safetySig.set === 'function') {
+        try {
+          const list = safetySig();
+          if (Array.isArray(list) && list.length > 0 && list.length <= 16 &&
+              list.every(item => item && typeof item === 'object' && Array.isArray(item.oi) &&
+                typeof item.oi[2] === 'number' && typeof item.oi[3] === 'number')) {
+            out.safetyThresholds = list.map(item => [item.oi[2] as number, item.oi[3] as number] as [number, number]);
+          }
         } catch (_) {}
       }
       return out;
@@ -397,6 +422,48 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
           try {
             sig.set(val);
             applied++;
+          } catch (_) {}
+        }
+      }
+      if (Array.isArray(advanced.stopSequences) && advanced.stopSequences.length <= 20 &&
+          advanced.stopSequences.every((s: unknown) => typeof s === 'string' && s.length <= 256)) {
+        const stopSig = typeof rs.stopSequences === 'function' && typeof rs.stopSequences.set === 'function'
+          ? rs.stopSequences
+          : (typeof rs.Mq === 'function' && typeof rs.Mq.set === 'function' && Array.isArray(rs.Mq()) ? rs.Mq : null);
+        if (stopSig) {
+          try {
+            stopSig.set(advanced.stopSequences.slice());
+            applied++;
+          } catch (_) {}
+        }
+      }
+      if (Array.isArray(advanced.safetyThresholds) && advanced.safetyThresholds.length > 0 &&
+          advanced.safetyThresholds.length <= 16 &&
+          advanced.safetyThresholds.every((pair: unknown) => Array.isArray(pair) && pair.length === 2 &&
+            typeof pair[0] === 'number' && Number.isInteger(pair[0]) &&
+            typeof pair[1] === 'number' && Number.isInteger(pair[1]))) {
+        const safetySig = rs.safetySettings;
+        if (typeof safetySig === 'function' && typeof safetySig.set === 'function') {
+          try {
+            const current = safetySig();
+            if (Array.isArray(current) && current.length > 0) {
+              const targetByCat = new Map<number, number>(advanced.safetyThresholds as Array<[number, number]>);
+              let changed = false;
+              const next = current.map((item: any) => {
+                if (!item || typeof item !== 'object' || !Array.isArray(item.oi)) return item;
+                const threshold = targetByCat.get(item.oi[2]);
+                if (threshold === undefined) return item;
+                const copy = typeof item.clone === 'function' ? item.clone() : null;
+                if (!copy || !Array.isArray(copy.oi)) return item;
+                copy.oi[3] = threshold;
+                changed = true;
+                return copy;
+              });
+              if (changed) {
+                safetySig.set(next);
+                applied++;
+              }
+            }
           } catch (_) {}
         }
       }
@@ -1877,7 +1944,13 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
       detail: { url, method: (init && init.method) || (input && (input as Request).method) || 'GET', ts: Date.now(), isTelemetry }
     }));
 
-    if (request) emitRequest(request, requestBody);
+    if (request) {
+      const fetchModel = modelOverride || DynamicStudioAPI.getModel();
+      emitRequest(request, requestBody);
+      window.dispatchEvent(new CustomEvent('__sl_generateContentRequest', {
+        detail: { url, model: fetchModel, ts: Date.now() }
+      }));
+    }
     if (save) emitPromptSaveRequest(save, requestBody);
 
     const isSave = !!save || /prompt.*(?:update|create|save|set)|drive.*(?:files|upload)/i.test(url);
@@ -1888,6 +1961,23 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
     try {
       const res = await _origFetch.apply(this, init === undefined ? [input] : [input, init]);
       if (request) {
+        if (res.status === 429 && typeof res.clone === 'function') {
+          const fetchModel = modelOverride || DynamicStudioAPI.getModel();
+          res.clone().text().then(raw => {
+            const quotaMatch = /GenerateRequestsPerDayPerProjectPerModel[\w-]*/.exec(raw || '');
+            const limitMatch = /"quotaValue"\s*:\s*"?(\d+)"?/.exec(raw || '');
+            window.dispatchEvent(new CustomEvent('__sl_quotaExceeded', {
+              detail: {
+                version: 1,
+                requestId: request.requestId,
+                model: fetchModel || null,
+                quotaId: quotaMatch ? quotaMatch[0] : null,
+                limit: limitMatch ? parseInt(limitMatch[1], 10) : null,
+                ts: Date.now()
+              }
+            }));
+          }).catch(() => {});
+        }
         if (res.ok && typeof res.clone === 'function') {
           // Read a clone in parallel; the page receives its original streaming
           // body immediately. Export/cleanup waits for the entire generation.
@@ -1933,6 +2023,7 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
     }
   };
 
+  // Expose latest observed build info on window so Settings Diagnostics can read it immediately.
   function emitBuildInfo() {
     try {
       const toggles = window._F_toggles_default_MakerSuite || null;
@@ -1943,9 +2034,9 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
         const match = src.match(/k=boq-makersuite\.MakerSuite\.[^/]+/);
         if (match) buildId = match[0].replace('k=boq-makersuite.MakerSuite.', '');
       }
-      window.dispatchEvent(new CustomEvent('__sl_buildInfo', {
-        detail: { toggles, buildId, ts: Date.now() }
-      }));
+      const info = { toggles, buildId, ts: Date.now() };
+      (window as any).__slLastBuildInfo = info;
+      window.dispatchEvent(new CustomEvent('__sl_buildInfo', { detail: info }));
     } catch (_) {}
   }
 
@@ -1956,6 +2047,27 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
   }
 
   window.addEventListener('__sl_requestBuildInfo', emitBuildInfo);
+
+  window.addEventListener('__sl_getDiagnostics', (event) => {
+    const eventId = String((event as CustomEvent)?.detail?.eventId || '');
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(eventId)) return;
+    const initRender = (window as any).__slInitialChatRender || null;
+    const progRender = (window as any).__slProgressiveChatRender || null;
+    const lastBuild = (window as any).__slLastBuildInfo || null;
+    let runSettingsReady = false;
+    try { runSettingsReady = !!DynamicStudioAPI.getRunSettingsComponent(); } catch (_) {}
+    window.dispatchEvent(new CustomEvent('__sl_result_' + eventId, {
+      detail: {
+        buildId: typeof lastBuild?.buildId === 'string' ? lastBuild.buildId : null,
+        lviewMapAvailable: typeof window.__NG_LVIEW_MAP__ !== 'undefined',
+        lviewEntriesCount: window.__NG_LVIEW_MAP__ ? window.__NG_LVIEW_MAP__.size : null,
+        dynamicStudioApiReady: true,
+        runSettingsReady,
+        initialChatRenderStatus: typeof initRender?.status === 'string' ? initRender.status : 'unavailable',
+        progressiveChatRenderStatus: typeof progRender?.status === 'string' ? progRender.status : 'unavailable'
+      }
+    }));
+  });
 
   console.log(
     '%c[Studio.lab] ⚡ Response Recovery + Telemetry Shield active (MAIN world)',

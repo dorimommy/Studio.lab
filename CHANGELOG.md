@@ -1,5 +1,17 @@
 # Studio.lab Changelog
 
+## v2.3.2
+
+**Fast Chat Opening (Dec 25 Build), Named Profile Presets, Printable Library Export & Live Diagnostics**
+
+* **Fixed:** Adapted `Fast Chat Opening` (`src/main/progressive-chat-render.ts`) to Google AI Studio build `en.0DDglGJE4PA.2018.O` (Dec 25, 2026): recognized `metadata.sa`, wrapped `ms-chat-session`'s `kvj` exchange list view via `_.B`/`_.O` (since `_.O()` returns the real instance from `LView[8]`), sliced `lK()` by whole exchange groups without mutating canonical `lK()`/`fL()`, added `ms-scroll-rail` to `JUMP_SELECTOR`, and shared `commitIfPending()`. Updated `initial-chat-render.ts` for `metadata.sa` so it exits `waiting` cleanly as `unsupported` when `msHeightChanged` is ResizeObserver-only.
+* **Added:** Named profile presets (`sl_savedProfiles`, up to 20 presets) in `Default Profile` (`src/features/settings/default-profile.ts`) with case-insensitive overwrite, `Apply now`, `Set as default` (`sl_defaultProfile` remains backward compatible), `Delete` with focus restoration, and `· N advanced` in saved profile stats.
+* **Added:** `stopSequences` (`Mq()` fallback to `stopSequences`) and `safetyThresholds` (cloning `.oi` proto entries) capture/apply in `interceptor.ts`, `fetch`-path `__sl_generateContentRequest` and HTTP `429` → `__sl_quotaExceeded` hooks (matching XHR), `window.__slLastBuildInfo`, and the `__sl_getDiagnostics` MAIN↔ISOLATED bridge.
+* **Added:** **Live compatibility hooks** panel in **Settings → About** (`src/features/settings/shell.ts`) displaying the detected GAIS build ID and real hook status (`active`, `fallback`, or `error`).
+* **Added:** `Printable HTML (PDF)` library export option (`print` in **Library format**) in `src/features/export/chat-export.ts` — one self-contained HTML book with table of contents, `@media print` page breaks, safe escaping, and no inline JS — plus `@media print` styling for single-chat HTML exports and `index.html` inside HTML library ZIP archives. The 7 **Conversation format** choices are unchanged.
+* **Fixed:** Anchored the daily limit badge and popover dynamically above `ms-prompt-box`, added light-theme rules plus `focus-visible`/`prefers-reduced-motion`/overflow styling in `styles/sl-panel.css`, and switched `turn-colors.ts` to theme-aware defaults instead of a hardcoded dark user background.
+* **Note:** Verified on live Google AI Studio (`en.0DDglGJE4PA.2018.O`, including a 1,024-turn / 403-exchange saved chat) and by the automated test suite.
+
 ## v2.3.1
 
 **Community Issue Fixes: Advanced Run Settings, Daily Limit Tracker & Turn Colors**

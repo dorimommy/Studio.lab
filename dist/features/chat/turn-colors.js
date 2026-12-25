@@ -20,6 +20,9 @@
       styleEl = null;
       document.getElementById(STYLE_ID)?.remove();
     }
+    function isLightTheme() {
+      return document.body?.classList?.contains("light-theme") || document.body?.classList?.contains("light-mode") || document.documentElement?.dataset?.slThemeMode === "light";
+    }
     function applyStyle() {
       const state = ctxRef?.state;
       if (!state?.turnColorsEnabled) {
@@ -49,9 +52,12 @@
       }
       styleEl.textContent = rules.join("\n");
     }
+    function defaultUserBg() {
+      return isLightTheme() ? "#e9eef6" : DEFAULT_USER_BG;
+    }
     function rowHtml(role, label, value) {
       const hex = cleanHex(value);
-      const pickerVal = hex || (role === "user" ? DEFAULT_USER_BG : "#1f1f23");
+      const pickerVal = hex || (role === "user" ? defaultUserBg() : isLightTheme() ? "#f5f6f8" : "#1f1f23");
       return `
       <div class="sl-setting-row sl-turn-color-row">
         <div class="sl-setting-copy">
@@ -73,7 +79,7 @@
       stateKey: "turnColorsEnabled",
       defaults: {
         turnColorsEnabled: false,
-        turnUserBg: DEFAULT_USER_BG,
+        turnUserBg: "",
         turnModelBg: ""
       },
       details: [

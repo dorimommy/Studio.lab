@@ -1,6 +1,7 @@
 import { INITIAL_RENDER_PREFERENCE_KEY, isSavedChatRoute } from './shared.ts';
 
 interface DirectiveMetadata {
+  sa?: unknown[];
   oa?: unknown[];
   ka?: unknown[];
   da?: unknown[];
@@ -67,6 +68,7 @@ function initInitialChatRender(): void {
   }
 
   function getSelectors(metadata: DirectiveMetadata | undefined): unknown[] | null {
+    if (Array.isArray(metadata?.sa)) return metadata.sa;
     if (Array.isArray(metadata?.oa)) return metadata.oa;
     if (Array.isArray(metadata?.ka)) return metadata.ka;
     if (Array.isArray(metadata?.da)) return metadata.da;
@@ -94,7 +96,7 @@ function initInitialChatRender(): void {
         /\bPromise\b|__awaiter|\bGenerator\b|\.next\(|\.throw\(|Symbol\.|^\s*async\b|function\s*\*|\[[\w$]+\.index\]|Array\.isArray\(/.test(source)) {
       return false;
     }
-    if (/\b(?:type|inputs|outputs|selectors|features|metadata|ɵdir)\b|\.(?:da|ka|oa)\b/.test(source)) {
+    if (/\b(?:type|inputs|outputs|selectors|features|metadata|ɵdir)\b|\.(?:da|ka|oa|sa)\b/.test(source)) {
       return true;
     }
     // Closure-minified ɵɵdefineDirective (e.g. _.Qe): returns lazy factory calling metadata builders.

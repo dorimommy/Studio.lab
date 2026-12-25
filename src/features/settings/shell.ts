@@ -302,6 +302,15 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   const inFlightLocalSaves = new Set<string>();
   let lastLocalSave = '';
   let telemetryStatus: any = null;
+  let mainDiagnostics: {
+    buildId?: string | null;
+    lviewMapAvailable?: boolean;
+    lviewEntriesCount?: number | null;
+    dynamicStudioApiReady?: boolean;
+    runSettingsReady?: boolean;
+    initialChatRenderStatus?: string;
+    progressiveChatRenderStatus?: string;
+  } | null = null;
   let updateStatus: any = null;
   let updateCheckPending: Promise<any> | null = null;
   let feedbackTimer: ReturnType<typeof setTimeout> | undefined = undefined;
@@ -949,6 +958,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
 
     refreshDiagnostics();
     refreshUpdateInfo();
+    requestMainDiagnostics();
     Promise.resolve().then(() => {
       if (extensionActive()) return chrome.runtime.sendMessage({ action: 'getTelemetryStatus' });
     }).then(result => {
@@ -956,6 +966,30 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       telemetryStatus = result || null;
       refreshDiagnostics();
     }).catch(error => { moduleApi.handleExtensionError(error); });
+  }
+
+  function requestMainDiagnostics() {
+    if (!extensionActive()) return;
+    const eventId = 'diag_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('__sl_result_' + eventId, onResult);
+    }, 1500);
+    const onResult = (event: Event) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener('__sl_result_' + eventId, onResult);
+      const detail = (event as CustomEvent)?.detail;
+      if (detail && typeof detail === 'object') {
+        mainDiagnostics = detail;
+        refreshDiagnostics();
+      }
+    };
+    window.addEventListener('__sl_result_' + eventId, onResult);
+    window.dispatchEvent(new CustomEvent('__sl_getDiagnostics', { detail: { eventId } }));
   }
 
   function refreshUpdateInfo() {
@@ -1970,7 +2004,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
           <div class="sl-setting-row"><div class="sl-setting-copy"><h3 class="sl-setting-label">Version ${html(VERSION)}</h3><p class="sl-setting-help" data-sl-update-status>Not checked yet</p></div><div class="sl-setting-actions"><button type="button" class="sl-settings-button primary" data-sl-check-updates>Check for updates</button><a class="sl-settings-button" data-sl-release-link target="_blank" rel="noopener noreferrer" hidden>View release<span class="sl-sr-only"> (opens a new tab)</span></a></div></div>
         </section>
         <section class="sl-info-diagnostics sl-settings-list" aria-labelledby="sl-info-diagnostics">
-          <div class="sl-setting-row"><div class="sl-setting-copy"><h2 class="sl-setting-label" id="sl-info-diagnostics">Diagnostics</h2><p class="sl-setting-help">Review or copy a compatibility report for a bug report.</p></div><button type="button" class="sl-settings-button" data-sl-copy-diagnostics>Copy report</button></div>
+          <div class="sl-setting-row"><div class="sl-setting-copy"><h2 class="sl-setting-label" id="sl-info-diagnostics">Diagnostics</h2><p class="sl-setting-help">Review live hook status or copy a compatibility report for a bug report.</p></div><button type="button" class="sl-settings-button" data-sl-copy-diagnostics>Copy report</button></div>
+          <div class="sl-setting-row sl-hook-summary-row"><div class="sl-setting-copy"><span class="sl-setting-label">Live compatibility hooks</span><p class="sl-setting-help" data-sl-gais-build>Build: checking…</p><div class="sl-hook-list" data-sl-hook-list></div></div></div>
           <details class="sl-info-expand"><summary><span class="sl-setting-copy"><span class="sl-setting-label">View report</span><span class="sl-setting-help">Technical details for troubleshooting.</span></span>${renderIcon('chevron_down', 'plain')}</summary><div class="sl-info-expand-content"><p class="sl-setting-help">Chat messages, prompts, email addresses, and credentials are excluded.</p><pre class="sl-diagnostics-snapshot" data-sl-diagnostics role="region" tabindex="0" aria-label="Diagnostic report"></pre></div></details>
         </section>
         <section class="sl-info-links sl-settings-list" aria-label="Project and community">
@@ -2493,9 +2528,10 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const criticalSelectors = {
       promptTextarea: 'ms-prompt-box textarea',
       promptBox: 'ms-prompt-box',
-      runSettings: 'ms-run-settings',
+      runSettings: 'ms-prompt-run-settings, ms-run-settings',
       modelSelector: 'ms-model-selector',
       thinkingSelector: 'ms-thinking-level-setting, mat-select[aria-label*="Thinking" i]',
+      settingsMenu: 'ms-settings-menu button[data-test-id="settings-menu"], ms-settings-menu button[aria-label="Settings"]',
       chatSession: 'ms-chat-session, ms-zero-state',
       chatTurns: 'ms-chat-turn',
       stopButton: 'ms-run-button button.stop, [data-test-id="stop-button"]',
@@ -2518,6 +2554,50 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     }
 
     const parsedRoute = parseGaisRoute(location.pathname);
+    const main = mainDiagnostics;
+    let detectedBuildId: string | null = typeof main?.buildId === 'string' ? main.buildId : null;
+    if (!detectedBuildId) {
+      for (const script of $$('script[src*="boq-makersuite"]')) {
+        const m = (script as HTMLScriptElement).src?.match?.(/k=boq-makersuite\.MakerSuite\.[^/]+/);
+        if (m) { detectedBuildId = m[0].replace('k=boq-makersuite.MakerSuite.', ''); break; }
+      }
+    }
+    const initStatus = main?.initialChatRenderStatus || 'unavailable';
+    const progStatus = main?.progressiveChatRenderStatus || 'unavailable';
+    const runSettingsReady = !!main?.runSettingsReady;
+    const lviewAvailable = !!main?.lviewMapAvailable;
+    const hooks = [
+      {
+        id: 'native-settings',
+        label: 'Native Settings dialog',
+        state: nativeSettings?.getHost?.() ? 'active' : (domCheck.settingsMenu?.found ? 'fallback' : 'error'),
+        detail: nativeSettings?.getHost?.() ? 'Adopted' : (domCheck.settingsMenu?.found ? 'Ready (opens on demand)' : 'Trigger missing')
+      },
+      {
+        id: 'run-settings-api',
+        label: 'DynamicStudioAPI',
+        state: runSettingsReady ? 'active' : (lviewAvailable ? 'fallback' : (main ? 'error' : 'fallback')),
+        detail: runSettingsReady ? 'Signals connected' : (lviewAvailable ? 'Waiting for run settings' : (main ? 'LView map unavailable' : 'Checking…'))
+      },
+      {
+        id: 'initial-chat-render',
+        label: 'Height-read optimizer',
+        state: initStatus === 'active' ? 'active' : 'fallback',
+        detail: initStatus === 'active' ? 'Active' : (initStatus === 'waiting' ? 'Waiting' : 'Native ResizeObserver')
+      },
+      {
+        id: 'progressive-chat-render',
+        label: 'Fast chat opening hook',
+        state: progStatus === 'active' ? 'active' : 'fallback',
+        detail: progStatus === 'active' ? 'Active' : (progStatus === 'waiting' ? 'Waiting' : 'Native fallback')
+      },
+      {
+        id: 'telemetry-rules',
+        label: 'Telemetry rules',
+        state: !telemetryStatus ? 'fallback' : (telemetryStatus.ok && telemetryStatus.enabled ? 'active' : 'error'),
+        detail: !telemetryStatus ? 'Checking…' : (telemetryStatus.ok ? (telemetryStatus.enabled ? 'Rules active' : 'Rules paused') : (telemetryStatus.error || 'Error'))
+      }
+    ];
 
     return {
       timestamp: new Date().toISOString(),
@@ -2535,17 +2615,20 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         origin: location.origin,
         pathname: location.pathname,
         isChat: parsedRoute.isNewChat || parsedRoute.isSavedChat,
+        buildId: detectedBuildId,
         angularVersion: ngVersion,
         chatTurnCount: getTurnCount()
       },
       signalsAndEngine: {
-        lviewMapAvailable: typeof window.__NG_LVIEW_MAP__ !== 'undefined',
-        lviewEntriesCount: window.__NG_LVIEW_MAP__ ? window.__NG_LVIEW_MAP__.size : null,
-        dynamicStudioApiReady: typeof window.__SL_DYNAMIC_API_READY__ !== 'undefined' 
-          ? window.__SL_DYNAMIC_API_READY__ 
-          : (typeof window.DynamicStudioAPI !== 'undefined'),
-        modernWebChatStyleApplied: document.body.classList.contains('modern-web-chat-enabled')
+        lviewMapAvailable: lviewAvailable,
+        lviewEntriesCount: typeof main?.lviewEntriesCount === 'number' ? main.lviewEntriesCount : null,
+        dynamicStudioApiReady: !!main?.dynamicStudioApiReady,
+        runSettingsReady,
+        modernWebChatStyleApplied: document.body.classList.contains('modern-web-chat-enabled'),
+        initialChatRenderStatus: initStatus,
+        progressiveChatRenderStatus: progStatus
       },
+      hooks,
       telemetry: telemetryStatus ? {
         rulesActive: telemetryStatus.enabled,
         statusOk: telemetryStatus.ok,
@@ -2572,6 +2655,23 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const diag = getDiagnostics();
     const pre = modalEl.querySelector('[data-sl-diagnostics]');
     if (pre) pre.textContent = JSON.stringify(diag, null, 2);
+
+    const buildNode = modalEl.querySelector('[data-sl-gais-build]');
+    if (buildNode) buildNode.textContent = `GAIS build: ${diag.aiStudio.buildId || 'not detected'}`;
+    const hookList = modalEl.querySelector('[data-sl-hook-list]');
+    if (hookList) {
+      hookList.textContent = '';
+      for (const hook of diag.hooks || []) {
+        const row = el('<div class="sl-hook-row"></div>');
+        const name = el('<span></span>');
+        name.textContent = hook.label;
+        const state = el('<span class="sl-hook-status"></span>');
+        state.dataset.state = hook.state;
+        state.textContent = hook.detail;
+        row.append(name, state);
+        hookList.append(row);
+      }
+    }
 
     const statusBadge = modalEl.querySelector('[data-sl-diag-badge]');
     if (statusBadge) {

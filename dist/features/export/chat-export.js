@@ -861,21 +861,22 @@
       flushPara();
       return out.join("\n");
     }
-    function formatHtml(conv) {
+    const EXPORT_PRINT_CSS = ":root{--sl-export-page:#fff;--sl-export-text:#1b1b1f;--sl-export-muted:#555;--sl-export-divider:#ddd;--sl-export-user:#f6f8ff;--sl-export-thought:#fdf6ec;--sl-export-thought-text:#554433;--sl-export-code-block:#f4f4f4;--sl-export-code:#f0f0f0;--sl-export-font:system-ui,sans-serif;--sl-export-space:1rem;--sl-export-radius:8px;--sl-export-radius-inline:4px}body{font-family:var(--sl-export-font);max-width:820px;margin:calc(var(--sl-export-space)*2) auto;padding:0 var(--sl-export-space);line-height:1.55;background:var(--sl-export-page);color:var(--sl-export-text);overflow-wrap:anywhere}.meta{color:var(--sl-export-muted);font-size:.85em}section.turn{border-top:1px solid var(--sl-export-divider);padding:var(--sl-export-space) 0}section.user{background:var(--sl-export-user);padding:var(--sl-export-space);border-radius:var(--sl-export-radius)}section.thought{background:var(--sl-export-thought);color:var(--sl-export-thought-text);padding:var(--sl-export-space);border-radius:var(--sl-export-radius)}pre{background:var(--sl-export-code-block);padding:calc(var(--sl-export-space)*.75);overflow:auto;border-radius:var(--sl-export-radius);white-space:pre-wrap}code{background:var(--sl-export-code);padding:0 .25em;border-radius:var(--sl-export-radius-inline)}pre code{background:none;padding:0}img{max-width:100%}.li{margin-left:var(--sl-export-space)}.book-toc li{margin:.35rem 0}.book-toc a{color:#1a73e8;text-decoration:none}.book-toc a:hover{text-decoration:underline}.book-conv{margin-top:2.5rem;padding-top:1.5rem;border-top:2px solid var(--sl-export-divider)}@media print{body{max-width:none;margin:0;padding:0;background:#fff;color:#000}.print-hint{display:none!important}.book-conv{break-before:page;page-break-before:always;margin-top:0;padding-top:0;border-top:0}section.user,section.thought,pre{-webkit-print-color-adjust:exact;print-color-adjust:exact}section.turn,pre,img{break-inside:avoid;page-break-inside:avoid}h1,h2,h3{break-after:avoid;page-break-after:avoid}}";
+    function renderConversationHtmlBody(conv, headingTag = "h1") {
       const body = [];
-      body.push("<h1>" + htmlEscape(conv.title) + "</h1>");
+      body.push("<" + headingTag + ">" + htmlEscape(conv.title) + "</" + headingTag + ">");
       const meta = [];
       if (conv.config?.model) meta.push("Model: " + htmlEscape(conv.config.model));
       if (conv.modifiedAt) meta.push("Last modified: " + htmlEscape(fmtDate(conv.modifiedAt)));
       meta.push("Exported: " + htmlEscape(fmtDate(conv.exportedAt)));
       body.push('<p class="meta">' + meta.join(" \xB7 ") + "</p>");
       if (conv.systemInstruction) {
-        body.push("<h2>System instruction</h2>", mdToHtml(conv.systemInstruction));
+        body.push("<h3>System instruction</h3>", mdToHtml(conv.systemInstruction));
       }
       for (const t of conv.turns) {
         const cls = t.role === "user" ? "user" : t.isThought ? "thought" : "model";
         const label = t.role === "user" ? "User" : t.isThought ? "Model (reasoning)" : "Model";
-        body.push('<section class="turn ' + cls + '"><h2>' + label + "</h2>");
+        body.push('<section class="turn ' + cls + '"><h3>' + label + "</h3>");
         const m = turnMetaLine(t);
         if (m) body.push('<p class="meta">' + htmlEscape(m) + "</p>");
         body.push(mdToHtml(t.text));
@@ -890,7 +891,42 @@
         }
         body.push("</section>");
       }
-      return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + htmlEscape(conv.title) + "</title><style>:root{--sl-export-page:#fff;--sl-export-text:#1b1b1f;--sl-export-muted:#666;--sl-export-divider:#ddd;--sl-export-user:#f6f8ff;--sl-export-thought:#fdf6ec;--sl-export-thought-text:#554433;--sl-export-code-block:#f4f4f4;--sl-export-code:#f0f0f0;--sl-export-font:system-ui,sans-serif;--sl-export-space:1rem;--sl-export-radius:8px;--sl-export-radius-inline:4px}body{font-family:var(--sl-export-font);max-width:820px;margin:calc(var(--sl-export-space)*2) auto;padding:0 var(--sl-export-space);line-height:1.55;background:var(--sl-export-page);color:var(--sl-export-text);overflow-wrap:anywhere}.meta{color:var(--sl-export-muted);font-size:.85em}section.turn{border-top:1px solid var(--sl-export-divider);padding:var(--sl-export-space) 0}section.user{background:var(--sl-export-user)}section.thought{background:var(--sl-export-thought);color:var(--sl-export-thought-text)}pre{background:var(--sl-export-code-block);padding:calc(var(--sl-export-space)*.75);overflow:auto;border-radius:var(--sl-export-radius)}code{background:var(--sl-export-code);padding:0 .25em;border-radius:var(--sl-export-radius-inline)}pre code{background:none;padding:0}img{max-width:100%}.li{margin-left:var(--sl-export-space)}</style></head><body>" + body.join("\n") + "</body></html>";
+      return body;
+    }
+    function formatHtml(conv) {
+      return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + htmlEscape(conv.title) + "</title><style>" + EXPORT_PRINT_CSS + "</style></head><body>" + renderConversationHtmlBody(conv, "h1").join("\n") + "</body></html>";
+    }
+    function formatPrintableLibraryHtml(items, failures, incremental) {
+      const out = [
+        '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>AI Studio Library</title><style>",
+        EXPORT_PRINT_CSS,
+        "</style></head><body>",
+        "<header><h1>AI Studio library</h1>",
+        '<p class="meta">Exported: ' + htmlEscape(fmtDate(Date.now())) + (incremental ? " \xB7 incremental (changed conversations only)" : "") + " \xB7 Conversations: " + items.length + (failures.length ? " \xB7 Failed: " + failures.length : "") + "</p>",
+        '<p class="meta print-hint">To save as PDF, press Ctrl+P (Cmd+P on macOS) and choose Save as PDF.</p>',
+        "</header>",
+        '<nav class="book-toc"><h2>Contents</h2><ol>'
+      ];
+      items.forEach((item, idx) => {
+        out.push('<li><a href="#conv-' + (idx + 1) + '">' + htmlEscape(item.title) + "</a>" + (item.modifiedAt ? ' <span class="meta">\u2014 ' + htmlEscape(fmtDate(item.modifiedAt)) + "</span>" : "") + "</li>");
+      });
+      out.push("</ol></nav>");
+      items.forEach((item, idx) => {
+        out.push('<article class="book-conv" id="conv-' + (idx + 1) + '">');
+        out.push(...renderConversationHtmlBody(item.conv, "h2"));
+        out.push("</article>");
+      });
+      if (failures.length) {
+        out.push('<section class="book-conv"><h2>Failed exports</h2><ul>');
+        for (const f of failures) {
+          out.push("<li><strong>" + htmlEscape(f.title) + "</strong>: " + htmlEscape(f.error) + "</li>");
+        }
+        out.push("</ul></section>");
+      }
+      out.push("</body></html>");
+      return out.join("\n");
     }
     function formatObsidian(conv, opts) {
       const fm = [
@@ -963,6 +999,9 @@
       csv: { ext: "csv", mime: "text/csv", fn: formatCsv, label: "CSV" },
       jsonl: { ext: "jsonl", mime: "application/json", fn: formatJsonl, label: "JSONL" }
     };
+    const LIBRARY_FORMATTERS = Object.assign({}, FORMATTERS, {
+      print: { ext: "html", mime: "text/html", fn: formatHtml, label: "Printable HTML (PDF)" }
+    });
     function downloadBlob(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = el("<a></a>");
@@ -1090,6 +1129,38 @@
       assertActive(operation);
       const known = state?.knownModified || {};
       const targets = incremental ? allItems.filter((i) => !(i.id in known) || known[i.id] !== i.modifiedAt) : allItems;
+      if (fmt === LIBRARY_FORMATTERS.print) {
+        const bookItems = [];
+        const failures2 = [];
+        const exportedIds = [];
+        let done2 = 0;
+        for (const item of targets) {
+          assertActive(operation);
+          done2++;
+          onProgress?.(done2, targets.length, item.title);
+          try {
+            const res = await callMainWorld("__sl_fetchPrompt", { driveId: item.id }, FETCH_TIMEOUT_MS, operation);
+            assertActive(operation);
+            if (!res?.ok) throw new Error(res?.error || "fetch failed");
+            const conv = applyOpts(decodeConversation(res.data), opts);
+            if (opts.attachments) await fetchAttachments(conv, operation);
+            assertActive(operation);
+            bookItems.push({ title: item.title, modifiedAt: item.modifiedAt, conv });
+            exportedIds.push(item.id);
+          } catch (err) {
+            if (err?.name === "AbortError") throw err;
+            failures2.push({ id: item.id, title: item.title, error: err && err.message || String(err) });
+          }
+        }
+        return {
+          flat: formatPrintableLibraryHtml(bookItems, failures2, incremental),
+          count: exportedIds.length,
+          failures: failures2,
+          allItems,
+          changedOnly: incremental,
+          exportedIds
+        };
+      }
       if (fmt === FORMATTERS.csv || fmt === FORMATTERS.jsonl) {
         const combined = { turns: [] };
         const failures2 = [];
@@ -1193,6 +1264,25 @@
         { name: "index.md", data: textToBytes(indexLines.join("\n")) },
         { name: "manifest.json", data: textToBytes(JSON.stringify(manifest, null, 2)) }
       );
+      if (fmt === FORMATTERS.html) {
+        const idxHtml = [
+          '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+          "<title>AI Studio Library</title><style>",
+          EXPORT_PRINT_CSS,
+          "</style></head><body>",
+          "<h1>AI Studio library</h1>",
+          '<p class="meta">Exported: ' + htmlEscape(fmtDate(Date.now())) + (incremental ? " \xB7 incremental (changed conversations only)" : "") + " \xB7 Conversations: " + manifest.exported + (failures.length ? " \xB7 Failed: " + failures.length : "") + '</p><ul class="book-toc">'
+        ];
+        for (const item of manifestItems) {
+          if (item.ok) {
+            idxHtml.push('<li><a href="' + htmlEscape((item.folder + "/conversation.html").replace(/ /g, "%20")) + '">' + htmlEscape(item.title) + "</a>" + (item.modifiedAt ? ' <span class="meta">\u2014 ' + htmlEscape(fmtDate(item.modifiedAt)) + "</span>" : "") + "</li>");
+          } else {
+            idxHtml.push("<li>" + htmlEscape(item.title) + " \u2014 FAILED: " + htmlEscape(item.error) + "</li>");
+          }
+        }
+        idxHtml.push("</ul></body></html>");
+        entries.unshift({ name: "index.html", data: textToBytes(idxHtml.join("\n")) });
+      }
       return {
         blob: makeZip(entries),
         count: manifest.exported,
@@ -1218,7 +1308,7 @@
         assertActive(operation);
         const opts = await loadOpts();
         assertActive(operation);
-        const fmt = FORMATTERS[backup.format] || FORMATTERS.md;
+        const fmt = LIBRARY_FORMATTERS[backup.format] || FORMATTERS.md;
         const result = await exportLibrary({ fmt, opts, incremental: true, onProgress: null, operation });
         assertActive(operation);
         if (typeof result.flat === "string") {
@@ -1436,6 +1526,7 @@
           }
         }
         const formatOptions = Object.entries(FORMATTERS).map(([kind, format]) => '<option value="' + kind + '">' + format.label + "</option>").join("");
+        const libraryFormatOptions = Object.entries(LIBRARY_FORMATTERS).map(([kind, format]) => '<option value="' + kind + '">' + format.label + "</option>").join("");
         const formatSel = $("#sl-export-format", modalEl);
         const exportBtn = $("#sl-export-conversation", modalEl);
         if (formatSel) {
@@ -1452,7 +1543,7 @@
         const backupSel = $("#sl-export-backup", modalEl);
         const backupHelp = $("#sl-export-backup-help", modalEl);
         if (libFormatSel) {
-          libFormatSel.innerHTML = formatOptions;
+          libFormatSel.innerHTML = libraryFormatOptions;
           libFormatSel.value = "md";
         }
         const paintBackup = async () => {
@@ -1490,7 +1581,7 @@
           try {
             assertActive(operation);
             const current = readUi();
-            const fmt = FORMATTERS[libFormatSel ? libFormatSel.value : "md"] || FORMATTERS.md;
+            const fmt = LIBRARY_FORMATTERS[libFormatSel ? libFormatSel.value : "md"] || FORMATTERS.md;
             say("Listing library\u2026");
             const result = await exportLibrary({
               fmt,

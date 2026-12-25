@@ -22,6 +22,12 @@ function initTurnColors(): void {
     document.getElementById(STYLE_ID)?.remove();
   }
 
+  function isLightTheme(): boolean {
+    return document.body?.classList?.contains('light-theme') ||
+      document.body?.classList?.contains('light-mode') ||
+      document.documentElement?.dataset?.slThemeMode === 'light';
+  }
+
   function applyStyle(): void {
     const state = ctxRef?.state;
     if (!state?.turnColorsEnabled) {
@@ -52,9 +58,13 @@ function initTurnColors(): void {
     styleEl.textContent = rules.join('\n');
   }
 
+  function defaultUserBg(): string {
+    return isLightTheme() ? '#e9eef6' : DEFAULT_USER_BG;
+  }
+
   function rowHtml(role: 'user' | 'model', label: string, value: unknown): string {
     const hex = cleanHex(value);
-    const pickerVal = hex || (role === 'user' ? DEFAULT_USER_BG : '#1f1f23');
+    const pickerVal = hex || (role === 'user' ? defaultUserBg() : (isLightTheme() ? '#f5f6f8' : '#1f1f23'));
     return `
       <div class="sl-setting-row sl-turn-color-row">
         <div class="sl-setting-copy">
@@ -77,7 +87,7 @@ function initTurnColors(): void {
     stateKey: 'turnColorsEnabled',
     defaults: {
       turnColorsEnabled: false,
-      turnUserBg: DEFAULT_USER_BG,
+      turnUserBg: '',
       turnModelBg: ''
     },
     details: [

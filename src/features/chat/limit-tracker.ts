@@ -248,7 +248,15 @@ function initLimitTracker(): void {
     const state = badgeState(currentModel());
     badgeEl.textContent = state.text;
     badgeEl.dataset.tone = state.tone;
-    if (popoverEl) renderPopover();
+    const promptBox = $('ms-prompt-box');
+    const bottom = promptBox && typeof promptBox.getBoundingClientRect === 'function'
+      ? Math.max(18, Math.round(window.innerHeight - promptBox.getBoundingClientRect().top + 10))
+      : 104;
+    if (badgeEl.style) badgeEl.style.bottom = `${Math.min(Math.max(bottom, 18), 320)}px`;
+    if (popoverEl) {
+      if (popoverEl.style) popoverEl.style.bottom = `${Math.min(Math.max(bottom + 42, 60), 362)}px`;
+      renderPopover();
+    }
   }
 
   function tick(): void {
