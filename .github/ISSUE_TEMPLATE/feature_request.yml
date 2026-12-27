@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a new capability or improvement for Studio.lab
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What workflow is frustrating or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Performance / Chat opening
+        - Modern Web Chat / Composer
+        - Settings / Profiles
+        - Export / Backups
+        - Themes / Market / Account
+        - Other
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

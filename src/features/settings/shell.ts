@@ -1439,7 +1439,6 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
             <div class="sl-setting-copy">
               <div class="sl-theme-card-title-row">
                 <h3 class="sl-setting-label">${html(item.name)}</h3>
-                ${isActive ? `<span class="sl-theme-badge sl-theme-badge--active">${html(t('theme_active_badge', 'Active'))}</span>` : ''}
               </div>
               <p class="sl-setting-help">${html(desc)}</p>
             </div>
@@ -1477,7 +1476,6 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
               <div class="sl-setting-copy">
                 <div class="sl-theme-card-title-row">
                   <h3 class="sl-setting-label">${html(t('theme_original_title', 'Original Theme'))}</h3>
-                  ${isOriginalActive ? `<span class="sl-theme-badge sl-theme-badge--active">${html(t('theme_active_badge', 'Active'))}</span>` : ''}
                 </div>
                 <p class="sl-setting-help">${html(t('theme_original_desc', 'Default original interface of the Studio.lab extension.'))}</p>
               </div>

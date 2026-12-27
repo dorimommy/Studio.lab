@@ -1,0 +1,37 @@
+name: Google AI Studio compatibility report
+description: Report breakage caused by a new Google AI Studio frontend build
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template when a Google AI Studio update breaks selectors, Settings adoption, Fast Chat Opening, or Tools.
+  - type: input
+    id: version
+    attributes:
+      label: Studio.lab version
+      placeholder: e.g., 2.4.0
+    validations:
+      required: true
+  - type: input
+    id: gais-build
+    attributes:
+      label: GAIS build ID
+      description: Copy from Settings → About → Live compatibility hooks.
+      placeholder: e.g., en_US.2dJ1h3kjR9E.2018.O
+    validations:
+      required: true
+  - type: textarea
+    id: hook-status
+    attributes:
+      label: Live compatibility hooks output
+      description: Status of Native Settings dialog, DynamicStudioAPI, Height-read optimizer, Fast chat opening hook, and Telemetry rules.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What stopped working
+    validations:
+      required: true

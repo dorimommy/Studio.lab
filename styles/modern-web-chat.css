@@ -222,10 +222,21 @@
         margin: 0 !important;
     }
 
+    ms-prompt-box {
+        --sl-crc-inner: var(--sl-radius-md);
+        --sl-crc-pad: var(--sl-space-1-5);
+        --sl-crc-border: 1px;
+        --sl-crc-outer: calc(var(--sl-crc-inner) + var(--sl-crc-pad));
+        --sl-crc-outer-bordered: calc(var(--sl-crc-outer) + var(--sl-crc-border));
+    }
+
     ms-prompt-box .buttons-row {
         display: flex !important;
         align-items: center !important;
         width: 100% !important;
+        height: var(--sl-chat-control-size) !important;
+        min-height: var(--sl-chat-control-size) !important;
+        padding: 0 !important;
     }
 
     /* Flatten native wrappers so their buttons share one flex order. */
@@ -235,7 +246,7 @@
         display: contents !important;
     }
 
-    /* Tools and Paid API remain available through the + menu. */
+    /* Hide Google's native Tools counter pill and single-tool chip bar; Studio.lab renders one unified strip for 1..N tools. */
     ms-paid-api-key-button,
     ms-paid-api-key-button button,
     ms-prompt-box-tools > button {
@@ -249,6 +260,196 @@
         margin: 0 !important;
         padding: 0 !important;
         border: none !important;
+    }
+    ms-horizontal-scroll.enabled-tool-container {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        position: absolute !important;
+        pointer-events: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        overflow: hidden !important;
+    }
+
+    html[data-sl-tools-silenced] .cdk-overlay-popover:has(.tools-dialog, xap-inline-dialog-container),
+    html[data-sl-tools-silenced] .cdk-overlay-pane:has(.tools-dialog, xap-inline-dialog-container) {
+        opacity: 0 !important;
+        pointer-events: none !important;
+        transition: none !important;
+        animation: none !important;
+    }
+
+    /* Unified Studio.lab active tools strip (identical single-button removable chips for 1..N tools). */
+    ms-prompt-box .buttons-row > .sl-active-tools {
+        order: 0 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: var(--sl-space-2) !important;
+        min-width: 0 !important;
+        flex: 0 1 auto !important;
+        overflow-x: auto !important;
+        scrollbar-width: none !important;
+        margin-right: var(--sl-space-2) !important;
+    }
+    .sl-active-tools::-webkit-scrollbar { display: none; }
+    .sl-active-tool-chip {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: var(--sl-space-1-5) !important;
+        height: var(--sl-chat-control-size) !important;
+        min-height: var(--sl-chat-control-size) !important;
+        padding: 0 var(--sl-space-2) 0 var(--sl-space-2-5) !important;
+        margin: 0 !important;
+        border: 1px solid var(--sl-chat-control-border) !important;
+        border-radius: var(--sl-crc-inner, var(--sl-radius-md)) !important;
+        background: transparent !important;
+        color: var(--sl-chat-toc-text) !important;
+        font: 500 var(--sl-text-sm)/1 var(--sl-chat-font-ui, var(--sl-font-ui)) !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        box-sizing: border-box !important;
+        flex: 0 0 auto !important;
+        opacity: 1 !important;
+        box-shadow: none !important;
+        transition: background var(--sl-duration-short) ease, color var(--sl-duration-short) ease !important;
+    }
+    .sl-active-tool-chip:hover:not(:disabled) {
+        background: var(--sl-chat-white-05) !important;
+        color: var(--sl-chat-white) !important;
+    }
+    .sl-active-tool-chip:disabled {
+        opacity: 0.6 !important;
+        cursor: wait !important;
+    }
+    .sl-active-tool-chip:focus-visible {
+        outline: var(--sl-space-0-5) solid var(--color-v3-primary, var(--sl-chat-accent)) !important;
+        outline-offset: var(--sl-space-0-5) !important;
+    }
+    .sl-active-tool-chip .sl-active-tool-icon {
+        font-size: 16px !important;
+        width: 16px !important;
+        height: 16px !important;
+        line-height: 16px !important;
+        flex: 0 0 auto !important;
+        font-family: var(--sl-chat-font-symbols) !important;
+    }
+    .sl-active-tool-chip .sl-active-tool-label {
+        line-height: 1 !important;
+    }
+    .sl-active-tool-chip .sl-active-tool-close {
+        font-size: 14px !important;
+        width: 14px !important;
+        height: 14px !important;
+        line-height: 14px !important;
+        flex: 0 0 auto !important;
+        color: var(--sl-chat-secondary) !important;
+        opacity: 1 !important;
+        font-family: var(--sl-chat-font-symbols) !important;
+        transition: color var(--sl-duration-short) ease !important;
+    }
+    .sl-active-tool-chip:hover:not(:disabled) .sl-active-tool-close {
+        color: var(--sl-chat-white) !important;
+    }
+    :is(body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-active-tool-chip {
+        border-color: rgba(0, 0, 0, 0.14) !important;
+        color: var(--color-v3-text, #1f1f1f) !important;
+    }
+    :is(body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-active-tool-chip:hover:not(:disabled) {
+        background: rgba(0, 0, 0, 0.05) !important;
+        color: var(--color-v3-text, #1f1f1f) !important;
+    }
+    :is(body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-active-tool-chip .sl-active-tool-close {
+        color: rgba(31, 31, 31, 0.72) !important;
+    }
+
+    /* Merged 1:1 rounded-square Mic / Send (and Stop) button in New layout */
+    ms-prompt-box .buttons-row > .button-wrapper.panel-controls-trailing {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: var(--sl-space-2) !important;
+        margin-left: auto !important;
+        order: 20 !important;
+        flex: 0 0 auto !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-stt-button,
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button {
+        margin: 0 !important;
+        flex: 0 0 auto !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-stt-button { order: 2 !important; }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button { order: 3 !important; }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-stt-button > button {
+        width: var(--sl-chat-control-size) !important;
+        height: var(--sl-chat-control-size) !important;
+        min-width: var(--sl-chat-control-size) !important;
+        padding: 0 !important;
+        border: 1px solid var(--sl-chat-control-border) !important;
+        border-radius: var(--sl-crc-inner, var(--sl-radius-md)) !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+    }
+    :is(body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) ms-prompt-box .button-wrapper.panel-controls-trailing ms-stt-button > button {
+        border-color: rgba(0, 0, 0, 0.16) !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing:has(ms-run-button button:is([aria-disabled="true"], :disabled):not(.stop, [data-test-id="stop-button"], [aria-label*="Stop" i])) ms-run-button {
+        display: none !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing:has(ms-run-button button:not([aria-disabled="true"]):not(:disabled), ms-run-button button:is(.stop, [data-test-id="stop-button"], [aria-label*="Stop" i])):not(:has(ms-stt-button button:is([aria-pressed="true"], .recording, [aria-label*="Stop" i]))) ms-stt-button {
+        display: none !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button {
+        position: relative !important;
+        width: var(--sl-chat-control-size) !important;
+        height: var(--sl-chat-control-size) !important;
+        min-width: var(--sl-chat-control-size) !important;
+        max-width: var(--sl-chat-control-size) !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        border: 0 !important;
+        border-radius: var(--sl-crc-inner, var(--sl-radius-md)) !important;
+        background: #fcfcfc !important;
+        color: #141414 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        overflow: hidden !important;
+        box-shadow: none !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button:hover { background: #e4e4e4 !important; }
+    :is(body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button {
+        background: #1f1f1f !important;
+        color: #fcfcfc !important;
+    }
+    :is(body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button:hover { background: #383838 !important; }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button .run-button-label {
+        position: absolute !important;
+        width: 1px !important;
+        height: 1px !important;
+        overflow: hidden !important;
+        clip-path: inset(50%) !important;
+        white-space: nowrap !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button :is(.secondary-key, .material-symbols-outlined, .key-shortcut) {
+        display: none !important;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button::after {
+        content: '';
+        width: 18px;
+        height: 18px;
+        display: block;
+        background-color: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5'/%3E%3Cpath d='M6 11l6-6 6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5'/%3E%3Cpath d='M6 11l6-6 6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    ms-prompt-box .button-wrapper.panel-controls-trailing ms-run-button button:is(.stop, [data-test-id="stop-button"], [aria-label*="Stop" i])::after {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        -webkit-mask: none;
+        mask: none;
     }
 
     ms-prompt-box .buttons-row > * {
@@ -268,7 +469,7 @@
         height: auto !important;
     }
     ms-add-media-button > button {
-        border-radius: var(--sl-radius-md) !important;
+        border-radius: var(--sl-crc-inner, var(--sl-radius-md)) !important;
         background: transparent !important;
         border: 1px solid var(--sl-chat-control-border) !important;
         height: var(--sl-chat-control-size) !important;
@@ -286,19 +487,12 @@
     .sl-fmt-toggle {
         order: -1 !important;
         margin-right: var(--sl-space-2) !important;
+        border-radius: var(--sl-crc-inner, var(--sl-radius-md)) !important;
     }
 
+    /* Native single-tool bar is replaced by .sl-active-tools in New layout. */
     ms-horizontal-scroll.enabled-tool-container {
-        order: 0 !important;
-        margin-right: var(--sl-space-2) !important;
-        flex: 1 1 0 !important;
-        min-width: 0 !important;
-        max-width: none !important;
-        opacity: 1 !important;
-        position: static !important;
-        pointer-events: auto !important;
-        width: auto !important;
-        height: auto !important;
+        display: none !important;
     }
 
     /* Auto margin separates Mic and Run from the left-hand tools. */
@@ -321,19 +515,22 @@
     .sl-custom-submenu {
         display: none;
         position: absolute;
-        left: 100%;
+        left: calc(100% + var(--sl-space-2-5)) !important;
         bottom: calc(-1 * var(--sl-space-1)) !important;
         top: auto !important;
         min-width: var(--sl-chat-menu-width);
         max-width: calc(100vw - var(--sl-space-6)) !important;
         background: var(--sl-chat-menu-surface) !important;
         border: 1px solid var(--sl-chat-menu-border) !important;
-        border-radius: var(--sl-radius-md) !important;
-        box-shadow: var(--sl-chat-elevation-menu) !important;
+        border-radius: var(--sl-radius-sm) !important;
+        box-shadow: 0 4px 8px 3px rgba(0, 0, 0, 0.05) !important;
         padding: var(--sl-space-1) !important;
         flex-direction: column;
         z-index: 1000;
         box-sizing: border-box;
+    }
+    .sl-tools-submenu {
+        min-width: 296px !important;
     }
     /* Invisible bridge between button edge and submenu to prevent hover gap */
     .sl-custom-submenu::before {
@@ -342,7 +539,7 @@
         right: 100%;
         bottom: 0;
         top: 0;
-        width: var(--sl-space-4);
+        width: var(--sl-space-5);
         height: 100%;
     }
     .sl-hover-wrapper:hover > .sl-custom-submenu,
@@ -362,9 +559,9 @@
         margin: 0 !important;
         border-radius: var(--sl-radius-xs) !important;
         cursor: pointer !important;
-        color: var(--sl-chat-text) !important;
+        color: var(--sl-chat-toc-text) !important;
         font-size: var(--sl-text-body) !important;
-        font-weight: 400 !important;
+        font-weight: 500 !important;
         font-family: inherit !important;
         transition: background var(--sl-duration-fast) ease, color var(--sl-duration-fast) ease !important;
         box-sizing: border-box !important;
@@ -379,9 +576,13 @@
         background: var(--sl-chat-menu-hover) !important;
         color: var(--sl-chat-white) !important;
     }
+    .sl-custom-submenu .sl-tools-menu-item[hidden] {
+        display: none !important;
+    }
     .sl-tools-menu-item:disabled,
     .sl-tools-menu-item:disabled:hover {
-        opacity: 0.45 !important;
+        color: var(--sl-chat-muted) !important;
+        opacity: 0.6 !important;
         cursor: not-allowed !important;
         background: transparent !important;
     }
@@ -399,18 +600,20 @@
         margin-right: var(--sl-space-2) !important;
         font-family: var(--sl-chat-font-symbols) !important;
     }
+    .sl-tools-submenu .mat-mdc-menu-item-text {
+        gap: var(--sl-space-3) !important;
+        min-width: 0 !important;
+    }
+    .sl-tools-submenu .sl-tools-menu-item .material-symbols-outlined {
+        margin-right: 0 !important;
+        flex: 0 0 auto !important;
+    }
 
     /* Enabled tools. */
 
+    /* Legacy rule kept for specificity; New layout hides native chip bar above and renders .sl-active-tools. */
     ms-horizontal-scroll.enabled-tool-container {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        background: transparent !important;
-        border: none !important;
-        padding: 0 !important;
-        min-height: 0 !important;
-        height: auto !important;
+        display: none !important;
     }
     
     ms-horizontal-scroll.enabled-tool-container .scroll-container {
@@ -449,8 +652,8 @@
         align-items: center !important;
         gap: var(--sl-space-0-5) !important;
         background: transparent !important;
-        border: 1px solid var(--sl-chat-white-08) !important;
-        border-radius: var(--sl-radius-pill) !important;
+        border: 1px solid var(--sl-chat-control-border) !important;
+        border-radius: var(--sl-radius-md) !important;
         padding: 0 var(--sl-space-1) 0 var(--sl-space-2-5) !important;
         margin: 0 !important;
         min-width: 0 !important;
@@ -1099,6 +1302,14 @@
         margin-left: 0 !important;
         margin-right: 0 !important;
         margin-bottom: 0 !important;
+        border-radius: var(--sl-crc-outer-bordered, calc(var(--sl-radius-md) + var(--sl-space-1-5) + 1px)) !important;
+    }
+    ms-prompt-box .prompt-box-container {
+        padding: var(--sl-crc-pad, var(--sl-space-1-5)) !important;
+    }
+    ms-prompt-box .prompt-box-container textarea {
+        padding: var(--sl-crc-pad, var(--sl-space-1-5)) var(--sl-space-2) 0 var(--sl-space-2) !important;
+        box-sizing: border-box !important;
     }
 
     /* Token counts are shown in the sidebar instead of the native popup. */
@@ -1794,9 +2005,9 @@
     ms-prompt-box ms-image-chunk button,
     ms-prompt-box .file-chunk-container button,
     ms-prompt-box .preview-container button,
-    ms-prompt-box button.remove-button,
-    ms-prompt-box button[aria-label*="Remove" i],
-    ms-prompt-box button[aria-label*="Delete" i] {
+    ms-prompt-box button.remove-button:not(.sl-active-tool-chip),
+    ms-prompt-box button[aria-label*="Remove" i]:not(.sl-active-tool-chip),
+    ms-prompt-box button[aria-label*="Delete" i]:not(.sl-active-tool-chip) {
         width: var(--sl-icon-compact) !important;
         height: var(--sl-icon-compact) !important;
         min-width: var(--sl-icon-compact) !important;
@@ -2849,9 +3060,9 @@
             min-width: var(--sl-target-min) !important;
         }
         ms-prompt-box :is(ms-file-chunk, ms-image-chunk) button,
-        ms-prompt-box button.remove-button,
-        ms-prompt-box button[aria-label*="Remove" i],
-        ms-prompt-box button[aria-label*="Delete" i] {
+        ms-prompt-box button.remove-button:not(.sl-active-tool-chip),
+        ms-prompt-box button[aria-label*="Remove" i]:not(.sl-active-tool-chip),
+        ms-prompt-box button[aria-label*="Delete" i]:not(.sl-active-tool-chip) {
             width: var(--sl-target-min) !important;
             height: var(--sl-target-min) !important;
             min-width: var(--sl-target-min) !important;

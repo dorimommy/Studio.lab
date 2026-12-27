@@ -36,6 +36,19 @@ function initNativeSettings(): void {
   const USER_SETTINGS_ITEM = '[data-test-id="user-settings-menu"]';
   const OPEN_TIMEOUT = 3000;
   let adapterSequence = 0;
+  let openMaskCount = 0;
+
+  function setOpeningMask(active: boolean): void {
+    const root = document.documentElement;
+    if (!root) return;
+    if (active) {
+      openMaskCount++;
+      root.setAttribute('data-sl-native-settings-opening', '');
+    } else if (openMaskCount > 0) {
+      openMaskCount--;
+      if (openMaskCount === 0) root.removeAttribute('data-sl-native-settings-opening');
+    }
+  }
 
   function text(element: Element | null | undefined, limit = 2000): string {
     return (element?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, limit);
@@ -630,9 +643,17 @@ function initNativeSettings(): void {
       }
     }
 
+    let openedByAdapter = false;
+    function setAdapterMask(active: boolean): void {
+      if (active === openedByAdapter) return;
+      openedByAdapter = active;
+      setOpeningMask(active);
+    }
+
     async function performOpen(trigger?: Element | null): Promise<boolean> {
       const deadline = Date.now() + OPEN_TIMEOUT;
       const tempOverlay = new Set<HTMLElement>();
+      setAdapterMask(true);
       try {
         startObserver();
         if (hostConnected()) return true;
@@ -667,6 +688,7 @@ function initNativeSettings(): void {
         return await waitFor(hostConnected, deadline);
       } finally {
         restoreInert(tempOverlay);
+        setAdapterMask(false);
       }
     }
 
@@ -716,6 +738,7 @@ function initNativeSettings(): void {
     function dispose(): void {
       if (disposed) return;
       disposed = true;
+      setAdapterMask(false);
       for (const waiter of [...waiters]) waiter.finish(false);
       adapterScope.dispose();
       updatePopupClasses(new Map());

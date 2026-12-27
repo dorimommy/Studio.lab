@@ -1297,15 +1297,30 @@ import { parseGaisRoute, withGaisAccountPrefix } from '../../shared/gais-route.t
     return candidate;
   }
 
-  async function exportLibrary({ fmt, opts, incremental, onProgress, operation }: { fmt: FormatterDef; opts: ExportOpts; incremental: boolean; onProgress: ((done: number, total: number, title: string) => void) | null; operation: ExportOperation }) {
+  async function exportLibrary({
+    fmt, opts, incremental, selectedIds, dateFromMs, dateToMs, onProgress, operation
+  }: {
+    fmt: FormatterDef;
+    opts: ExportOpts;
+    incremental: boolean;
+    selectedIds?: Set<string> | null;
+    dateFromMs?: number | null;
+    dateToMs?: number | null;
+    onProgress: ((done: number, total: number, title: string) => void) | null;
+    operation: ExportOperation;
+  }) {
     const allItems = await listAllPrompts(operation);
     assertActive(operation);
     const state = incremental ? (await store.get('sl_export_state', null)) : null;
     assertActive(operation);
     const known = state?.knownModified || {};
-    const targets = incremental
-      ? allItems.filter(i => !(i.id in known) || known[i.id] !== i.modifiedAt)
-      : allItems;
+    const targets = allItems.filter(i => {
+      if (selectedIds && !selectedIds.has(i.id)) return false;
+      if (dateFromMs != null && (i.modifiedAt == null || i.modifiedAt < dateFromMs)) return false;
+      if (dateToMs != null && (i.modifiedAt == null || i.modifiedAt > dateToMs)) return false;
+      if (incremental && (i.id in known) && known[i.id] === i.modifiedAt) return false;
+      return true;
+    });
 
     // Single printable HTML book ready for Ctrl+P -> Save as PDF.
     if (fmt === LIBRARY_FORMATTERS.print) {
@@ -1580,6 +1595,34 @@ import { parseGaisRoute, withGaisAccountPrefix } from '../../shared/gais-route.t
             <button type="button" class="sl-settings-button" id="sl-export-library">Export library</button>
           </div>
         </div>
+        <details class="sl-setting-advanced sl-export-filter">
+          <summary><span class="sl-setting-label">Select chats &amp; date filter</span><svg class="sl-setting-disclosure-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+          <div class="sl-setting-disclosure-content">
+            ${checkboxRow('sl-export-incremental', 'Changed only (incremental)', 'Export only conversations added or modified since the last incremental backup.', false)}
+            <div class="sl-setting-row">
+              <div class="sl-setting-copy">
+                <span class="sl-setting-label">Modified date range</span>
+                <p class="sl-setting-help">Leave empty to include all dates.</p>
+              </div>
+              <div class="sl-setting-control sl-export-dates">
+                <input type="date" class="sl-setting-input" id="sl-export-date-from" aria-label="From date">
+                <input type="date" class="sl-setting-input" id="sl-export-date-to" aria-label="To date">
+              </div>
+            </div>
+            <div class="sl-setting-row">
+              <div class="sl-setting-copy">
+                <span class="sl-setting-label">Specific conversations</span>
+                <p class="sl-setting-help" id="sl-export-selection-count">All conversations will be exported.</p>
+              </div>
+              <div class="sl-setting-actions">
+                <button type="button" class="sl-settings-button" id="sl-export-load-list">Load chat list</button>
+                <button type="button" class="sl-settings-button" id="sl-export-select-all" hidden>Select all</button>
+                <button type="button" class="sl-settings-button" id="sl-export-select-none" hidden>Clear</button>
+              </div>
+            </div>
+            <div class="sl-export-chat-list" id="sl-export-chat-list" hidden></div>
+          </div>
+        </details>
         <details class="sl-setting-advanced sl-export-options">
           <summary><span class="sl-setting-label">Export options</span><svg class="sl-setting-disclosure-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
           <div class="sl-setting-disclosure-content">
@@ -1725,6 +1768,94 @@ import { parseGaisRoute, withGaisAccountPrefix } from '../../shared/gais-route.t
       // Library export + backup schedule.
       const libFormatSel = $('#sl-export-lib-format', modalEl);
       const libBtn = $('#sl-export-library', modalEl);
+      const incrementalChk = $('#sl-export-incremental', modalEl) as HTMLInputElement | null;
+      const dateFromInput = $('#sl-export-date-from', modalEl) as HTMLInputElement | null;
+      const dateToInput = $('#sl-export-date-to', modalEl) as HTMLInputElement | null;
+      const loadListBtn = $('#sl-export-load-list', modalEl) as HTMLButtonElement | null;
+      const selectAllBtn = $('#sl-export-select-all', modalEl) as HTMLButtonElement | null;
+      const selectNoneBtn = $('#sl-export-select-none', modalEl) as HTMLButtonElement | null;
+      const chatListBox = $('#sl-export-chat-list', modalEl) as HTMLElement | null;
+      const selectionCount = $('#sl-export-selection-count', modalEl) as HTMLElement | null;
+      let loadedChats: PromptListItem[] | null = null;
+      const selectedChatIds = new Set<string>();
+
+      const updateSelectionCount = () => {
+        if (!selectionCount) return;
+        if (!loadedChats) { selectionCount.textContent = 'All conversations will be exported.'; return; }
+        selectionCount.textContent = 'Selected: ' + selectedChatIds.size + ' / ' + loadedChats.length + ' conversations.';
+      };
+
+      const renderLoadedChats = () => {
+        if (!chatListBox || !loadedChats) return;
+        chatListBox.replaceChildren();
+        for (const item of loadedChats) {
+          const row = el('<label class="sl-export-chat-item"></label>');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = selectedChatIds.has(item.id);
+          cb.dataset.slExportId = item.id;
+          cb.addEventListener('change', () => {
+            if (cb.checked) selectedChatIds.add(item.id);
+            else selectedChatIds.delete(item.id);
+            updateSelectionCount();
+          });
+          const label = document.createElement('span');
+          label.className = 'sl-export-chat-title';
+          label.textContent = item.title;
+          const date = document.createElement('span');
+          date.className = 'sl-setting-help';
+          date.textContent = item.modifiedAt ? fmtDate(item.modifiedAt) : '';
+          row.append(cb, label, date);
+          chatListBox.appendChild(row);
+        }
+        chatListBox.hidden = !loadedChats.length;
+        if (selectAllBtn) selectAllBtn.hidden = !loadedChats.length;
+        if (selectNoneBtn) selectNoneBtn.hidden = !loadedChats.length;
+        updateSelectionCount();
+      };
+
+      if (loadListBtn) s.on(loadListBtn, 'click', async (event: Event) => {
+        event.stopPropagation();
+        if (libBusy || busy) return;
+        const operation = beginExport(false);
+        try {
+          say('Loading conversation list…');
+          const items = await listAllPrompts(operation);
+          assertActive(operation);
+          loadedChats = items;
+          selectedChatIds.clear();
+          for (const item of items) selectedChatIds.add(item.id);
+          renderLoadedChats();
+          say('Loaded ' + items.length + ' conversations.');
+        } catch (err) {
+          if ((err as any)?.name !== 'AbortError') say('Could not load conversation list: ' + (((err as any)?.message) || err), true);
+        } finally {
+          operation.finish();
+        }
+      });
+      if (selectAllBtn) s.on(selectAllBtn, 'click', () => {
+        if (!loadedChats) return;
+        for (const item of loadedChats) selectedChatIds.add(item.id);
+        renderLoadedChats();
+      });
+      if (selectNoneBtn) s.on(selectNoneBtn, 'click', () => {
+        if (!loadedChats) return;
+        selectedChatIds.clear();
+        renderLoadedChats();
+      });
+
+      const parseDateStart = (raw: string | undefined): number | null => {
+        if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+        const [y, m, d] = raw.split('-').map(Number);
+        const ts = new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+        return Number.isFinite(ts) ? ts : null;
+      };
+      const parseDateEnd = (raw: string | undefined): number | null => {
+        if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+        const [y, m, d] = raw.split('-').map(Number);
+        const ts = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+        return Number.isFinite(ts) ? ts : null;
+      };
       const backupSel = $('#sl-export-backup', modalEl);
       const backupHelp = $('#sl-export-backup-help', modalEl);
       if (libFormatSel) {
@@ -1759,21 +1890,44 @@ import { parseGaisRoute, withGaisAccountPrefix } from '../../shared/gais-route.t
       let libBusy = false;
       async function runLibrary() {
         if (libBusy || busy) return;
+        if (loadedChats && selectedChatIds.size === 0) {
+          say('Select at least one conversation to export.', true);
+          return;
+        }
         libBusy = true;
         const operation = beginExport(false);
         try {
           assertActive(operation);
           const current = readUi();
           const fmt = LIBRARY_FORMATTERS[libFormatSel ? libFormatSel.value : 'md'] || FORMATTERS.md;
+          const incremental = !!(incrementalChk?.checked);
+          const dateFromMs = parseDateStart(dateFromInput?.value);
+          const dateToMs = parseDateEnd(dateToInput?.value);
+          const selectedIds = loadedChats ? new Set(selectedChatIds) : null;
           say('Listing library…');
           const result = await exportLibrary({
-            fmt, opts: current, incremental: false, operation,
+            fmt, opts: current, incremental, selectedIds, dateFromMs, dateToMs, operation,
             onProgress: (done, total, title) =>
               say('Exporting library… ' + done + '/' + total + ' — ' + title),
           });
           assertActive(operation);
+          if (incremental && result.count > 0) {
+            const prev = await store.get(BACKUP_STATE_KEY, null);
+            const exportedSet = new Set(result.exportedIds || []);
+            const knownModified: Record<string, number | null> = Object.assign({}, prev?.knownModified || {});
+            for (const item of result.allItems) {
+              if (exportedSet.has(item.id)) knownModified[item.id] = item.modifiedAt;
+            }
+            await store.set({ [BACKUP_STATE_KEY]: {
+              lastRunAt: Date.now(), lastOkAt: Date.now(), lastCount: result.count, knownModified, runningAt: 0
+            } }).catch(() => {});
+          }
           const failNote = result.failures.length
             ? ', ' + result.failures.length + ' failed (see manifest)' : '';
+          if (incremental && result.count === 0 && !result.failures.length) {
+            say('No new or modified conversations since the last incremental backup.');
+            return;
+          }
           if (typeof result.flat === 'string') {
             downloadFile(result.flat, 'ai-studio-library.' + fmt.ext, fmt.mime);
             say('Library ' + fmt.label + ' started — ' + result.count + ' conversations' + failNote + '.');

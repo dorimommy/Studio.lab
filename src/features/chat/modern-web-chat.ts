@@ -178,6 +178,33 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     return (text || '').replace(/\s+/g, ' ').trim().toLowerCase();
   }
 
+  const TOOL_DEFINITIONS = [
+    { id: 'grounding with google search', short: 'Search', label: 'Grounding with Google Search', aliases: ['grounding with google search'], icon: 'travel_explore' },
+    { id: 'code execution', short: 'Code', label: 'Code execution', aliases: ['code execution'], icon: 'terminal' },
+    { id: 'structured outputs', short: 'JSON', label: 'Structured outputs', aliases: ['structured outputs'], icon: 'data_object' },
+    { id: 'function calling', short: 'Functions', label: 'Function calling', aliases: ['function calling'], icon: 'function' },
+    { id: 'grounding with google maps', short: 'Maps', label: 'Grounding with Google Maps', aliases: ['grounding with google maps'], icon: 'map' },
+    { id: 'url context', short: 'URL', label: 'URL context', aliases: ['url context', 'browse the url context'], icon: 'link' }
+  ];
+
+  function getToolAliases(toolName: string): string[] {
+    const normalized = normalizeToolLabel(toolName);
+    const def = TOOL_DEFINITIONS.find(item => item.id === normalized || item.aliases.includes(normalized));
+    return def ? def.aliases : (normalized ? [normalized] : []);
+  }
+
+  function hasFullRunSettingsTools(): boolean {
+    const roots = $$('ms-run-settings, ms-prompt-run-settings') as Element[];
+    if (!roots.length) return false;
+    const matched = TOOL_DEFINITIONS.filter(tool => !!findToolControlInRoots(roots, tool.id, 'run-settings'));
+    return matched.length >= 3;
+  }
+
+  function isToolAvailable(toolName: string): boolean {
+    if (getToolControl(toolName)) return true;
+    return !hasFullRunSettingsTools();
+  }
+
   function getNativeToolsMenuTrigger(): HTMLElement | null {
     return (
       $('ms-prompt-box-tools button[aria-label="Open tools menu"]') ||
@@ -202,6 +229,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   }
 
   function toggleMatchesToolName(toggle: Element, name: string): boolean {
+    const aliases = new Set(getToolAliases(name));
+    if (!aliases.size) return false;
     const isButton = toggle.tagName.toLowerCase() === 'button';
     const button = (isButton
       ? toggle
@@ -217,7 +246,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       toggle.querySelector('label, .mdc-label')?.textContent,
       isButton ? button?.textContent : null
     ];
-    if (directLabels.some(value => normalizeToolLabel(value) === name)) return true;
+    if (directLabels.some(value => aliases.has(normalizeToolLabel(value)))) return true;
 
     const row = toggle.closest('.settings-item.settings-tool, ms-run-settings-slide-toggle, .settings-item');
     const container = row && !row.classList.contains('settings-group-header')
@@ -227,8 +256,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       const headings = Array.from(
         container.querySelectorAll('h3, h4, label, .settings-item-label, .tool-label, .tool-title, .title, .label, span, p')
       );
-      if (headings.some(node => normalizeToolLabel(node.textContent) === name)) return true;
-      if (container.tagName.toLowerCase() === 'ms-run-settings-slide-toggle' && normalizeToolLabel(container.textContent) === name) {
+      if (headings.some(node => aliases.has(normalizeToolLabel(node.textContent)))) return true;
+      if (container.tagName.toLowerCase() === 'ms-run-settings-slide-toggle' && aliases.has(normalizeToolLabel(container.textContent))) {
         return true;
       }
     }
@@ -305,6 +334,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const chipActive = ($$('.enabled-tool-container .enabled-tool, ms-horizontal-scroll .enabled-tool') as Element[])
       .some(chip => (chip.textContent || '').toLowerCase().includes(key));
     if (chipActive) return true;
+    if (hasFullRunSettingsTools()) return false;
     const cached = observedToolStates.get(key);
     return cached?.route === currentRouteKey() ? cached.active : false;
   }
@@ -313,6 +343,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const key = normalizeToolLabel(toolName);
     const control = getToolControl(toolName);
     if (!control) {
+      if (hasFullRunSettingsTools()) return true;
       const cached = observedToolStates.get(key);
       return cached?.route === currentRouteKey() ? cached.disabled : false;
     }
@@ -385,15 +416,18 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       if (mountedInSettings) return { control: mountedInSettings, openedPopup: false, trigger: null };
     }
 
-    // Modern GAIS relocated composer tools popup (ms-prompt-box-tools -> xap-inline-dialog / .cdk-overlay-pane)
+    // Fallback to Google's relocated tools popup only if Run Settings lacks the control.
+    // Silence the popup visually so Google's native card never flashes on screen.
     if (!operationActive(operation)) return null;
     const toolsTrigger = getNativeToolsMenuTrigger();
     if (toolsTrigger && !(toolsTrigger as HTMLButtonElement).disabled && toolsTrigger.getAttribute('aria-disabled') !== 'true') {
+      document.documentElement?.setAttribute('data-sl-tools-silenced', '');
       toolsTrigger.click();
       const mountedInPopup = await waitForModelValue(() => getToolControl(toolName), 1200, operation);
       if (mountedInPopup) {
         return { control: mountedInPopup, openedPopup: mountedInPopup.source === 'tools-popup', trigger: toolsTrigger };
       }
+      document.documentElement?.removeAttribute('data-sl-tools-silenced');
     }
 
     const lateControl = await waitForModelValue(() => getToolControl(toolName), 250, operation);
@@ -401,9 +435,13 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   }
 
   async function toggleNativeTool(toolName: string) {
+    if (isToolDisabled(toolName)) return false;
     const operation = nativeOperation();
     const mounted = await ensureToolsControlMounted(toolName, operation);
-    if (!mounted || !operationActive(operation)) return false;
+    if (!mounted || !operationActive(operation)) {
+      document.documentElement?.removeAttribute('data-sl-tools-silenced');
+      return false;
+    }
     const { control, openedPopup, trigger } = mounted;
     try {
       const clickTarget = (control.button || control.input || control.toggle) as HTMLElement | null;
@@ -416,12 +454,150 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       if (openedPopup && operationActive(operation)) {
         await dismissToolsPopup(control.overlayPane, trigger, operation);
       }
+      document.documentElement?.removeAttribute('data-sl-tools-silenced');
+    }
+  }
+
+  function buildToolMenuButton(tool: (typeof TOOL_DEFINITIONS)[number]): HTMLButtonElement {
+    const tItem = document.createElement('button');
+    tItem.className = 'mat-mdc-menu-item mat-mdc-focus-indicator sl-tools-menu-item';
+    tItem.type = 'button';
+    tItem.setAttribute('role', 'menuitemcheckbox');
+    tItem.dataset.slTool = tool.id;
+    const tWrap = document.createElement('span');
+    tWrap.className = 'mat-mdc-menu-item-text';
+    tWrap.style.cssText = 'display:flex; align-items:center; width:100%; min-width:0; justify-content:space-between; gap:var(--sl-space-3);';
+
+    const tLeft = document.createElement('div');
+    tLeft.style.cssText = 'display:flex; align-items:center; gap:var(--sl-space-2); flex:1 1 auto; min-width:0; overflow:hidden;';
+
+    const tIcon = document.createElement('span');
+    tIcon.className = 'material-symbols-outlined notranslate';
+    tIcon.style.cssText = 'font-size:var(--sl-icon-compact); flex:0 0 auto; margin-right:0;';
+    tIcon.textContent = tool.icon;
+
+    const tLabel = document.createElement('span');
+    tLabel.textContent = t(
+      tool.id === 'grounding with google search' ? 'mwc_tool_google_search'
+        : tool.id === 'code execution' ? 'mwc_tool_code_exec'
+          : tool.id === 'structured outputs' ? 'mwc_tool_structured_outputs'
+            : tool.id === 'function calling' ? 'mwc_tool_function_calling'
+              : tool.id === 'grounding with google maps' ? 'mwc_tool_google_maps'
+                : 'mwc_tool_url_context',
+      tool.label
+    );
+    tLabel.style.cssText = 'flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+
+    tLeft.appendChild(tIcon);
+    tLeft.appendChild(tLabel);
+
+    const tActive = isToolActive(tool.id);
+    const tCheck = document.createElement('span');
+    tCheck.className = 'material-symbols-outlined notranslate sl-tool-check';
+    tCheck.style.cssText = 'font-size:var(--sl-icon-compact); color:var(--sl-mwc-accent, var(--sl-chat-accent)); flex:0 0 auto; margin-left:auto; margin-right:0;';
+    tCheck.style.opacity = tActive ? '1' : '0';
+    tCheck.textContent = 'check';
+
+    tWrap.appendChild(tLeft);
+    tWrap.appendChild(tCheck);
+    tItem.appendChild(tWrap);
+
+    tItem.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (isToolDisabled(tool.id)) return;
+      tItem.disabled = true;
+      try { await toggleNativeTool(tool.id); }
+      finally {
+        ($$('.sl-tools-submenu') as Element[]).forEach((sub: Element) => { if (sub.isConnected) syncToolsSubmenu(sub); });
+        syncActiveToolsChips();
+      }
+    };
+    return tItem;
+  }
+
+  function syncActiveToolsChips() {
+    const buttonsRow = $('ms-prompt-box .buttons-row');
+    const existing = buttonsRow?.querySelector('.sl-active-tools') as HTMLElement | null;
+    if (!buttonsRow) {
+      if (existing) existing.remove();
+      return;
+    }
+    const active = TOOL_DEFINITIONS.filter(tool => isToolActive(tool.id));
+    if (!active.length) {
+      if (existing) existing.remove();
+      return;
+    }
+    const sig = active.map(t => t.id).join('|');
+    if (existing && existing.dataset.slSig === sig) return;
+
+    const bar = existing || document.createElement('div');
+    if (!existing) {
+      bar.className = 'sl-active-tools';
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', 'Active tools');
+      markCreated(bar);
+      buttonsRow.appendChild(bar);
+    }
+    bar.dataset.slSig = sig;
+    bar.replaceChildren();
+    for (const tool of active) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'sl-active-tool-chip';
+      chip.dataset.slActiveTool = tool.id;
+      chip.setAttribute('aria-label', `Turn off ${tool.label}`);
+      chip.title = `Turn off ${tool.label}`;
+
+      const icon = document.createElement('span');
+      icon.className = 'material-symbols-outlined notranslate sl-active-tool-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = tool.icon;
+
+      const label = document.createElement('span');
+      label.className = 'sl-active-tool-label';
+      label.textContent = tool.short;
+
+      const close = document.createElement('span');
+      close.className = 'material-symbols-outlined notranslate sl-active-tool-close';
+      close.setAttribute('aria-hidden', 'true');
+      close.textContent = 'close';
+
+      chip.append(icon, label, close);
+      chip.onclick = async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (chip.disabled) return;
+        chip.disabled = true;
+        try { await toggleNativeTool(tool.id); }
+        finally {
+          chip.disabled = false;
+          syncActiveToolsChips();
+          ($$('.sl-tools-submenu') as Element[]).forEach((sub: Element) => {
+            if (sub.isConnected) syncToolsSubmenu(sub);
+          });
+        }
+      };
+      bar.appendChild(chip);
     }
   }
 
   function syncToolsSubmenu(submenu: Element) {
     (submenu.querySelectorAll('.sl-tools-menu-item') as NodeListOf<HTMLButtonElement>).forEach(item => {
       const name = item.dataset.slTool || '';
+      const available = isToolAvailable(name);
+      item.hidden = !available;
+      item.style.display = available ? '' : 'none';
+      if (!available) {
+        item.disabled = true;
+        item.setAttribute('aria-pressed', 'false');
+        item.setAttribute('aria-checked', 'false');
+        item.classList.remove('sl-tool-disabled');
+        item.title = '';
+        const check = item.querySelector('.sl-tool-check') as HTMLElement | null;
+        if (check) check.style.opacity = '0';
+        return;
+      }
       const active = isToolActive(name);
       const disabled = isToolDisabled(name);
       item.setAttribute('aria-pressed', String(active));
@@ -440,13 +616,13 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     button.setAttribute('aria-haspopup', 'menu');
     button.setAttribute('aria-expanded', 'false');
     submenu.setAttribute('role', 'menu');
-    const focusFirst = () => (submenu.querySelector('button:not(:disabled)') as HTMLElement | null)?.focus();
+    const focusFirst = () => (submenu.querySelector('button:not(:disabled):not([hidden])') as HTMLElement | null)?.focus();
     const onClick = button.onclick;
     button.onclick = event => {
       onClick?.call(button, event);
       const open = wrapper.classList.contains('sl-submenu-open');
       button.setAttribute('aria-expanded', String(open));
-      if (open) focusFirst();
+      if (open && event.detail === 0) focusFirst();
     };
     button.addEventListener('keydown', event => {
       if (event.key !== 'ArrowRight' && event.key !== 'ArrowDown') return;
@@ -565,6 +741,12 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         otherBtn.onclick = (e) => {
           e.preventDefault();
           e.stopPropagation();
+          content.querySelectorAll('.sl-hover-wrapper.sl-submenu-open').forEach(w => {
+            if (w !== otherWrapper) {
+              w.classList.remove('sl-submenu-open');
+              w.querySelector(':scope > button')?.setAttribute('aria-expanded', 'false');
+            }
+          });
           const isOpen = otherWrapper.classList.toggle('sl-submenu-open');
           if (isOpen) adjustSubmenuPosition(submenu);
         };
@@ -620,62 +802,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         const toolsSubmenu = document.createElement('div');
         toolsSubmenu.className = 'sl-custom-submenu sl-tools-submenu';
 
-        const TOOLS_LIST = [
-          { name: t('mwc_tool_google_search', 'Grounding with Google Search'), id: 'grounding with google search', icon: 'travel_explore' },
-          { name: t('mwc_tool_code_exec', 'Code execution'), id: 'code execution', icon: 'terminal' },
-          { name: t('mwc_tool_structured_outputs', 'Structured outputs'), id: 'structured outputs', icon: 'data_object' },
-          { name: t('mwc_tool_function_calling', 'Function calling'), id: 'function calling', icon: 'function' },
-          { name: t('mwc_tool_google_maps', 'Grounding with Google Maps'), id: 'grounding with google maps', icon: 'map' },
-          { name: t('mwc_tool_url_context', 'URL context'), id: 'url context', icon: 'link' }
-        ];
-
-        TOOLS_LIST.forEach(tool => {
-          const tItem = document.createElement('button');
-          tItem.className = 'mat-mdc-menu-item mat-mdc-focus-indicator sl-tools-menu-item';
-          tItem.type = 'button';
-          tItem.setAttribute('role', 'menuitemcheckbox');
-          tItem.dataset.slTool = tool.id;
-          const tWrap = document.createElement('span');
-          tWrap.className = 'mat-mdc-menu-item-text';
-          tWrap.style.cssText = 'display:flex; align-items:center; width:100%; justify-content:space-between;';
-
-          const tLeft = document.createElement('div');
-          tLeft.style.cssText = 'display:flex; align-items:center; gap:var(--sl-space-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-
-          const tIcon = document.createElement('span');
-          tIcon.className = 'material-symbols-outlined notranslate';
-          tIcon.style.fontSize = 'var(--sl-icon-compact)';
-          tIcon.textContent = tool.icon;
-
-          const tLabel = document.createElement('span');
-          tLabel.textContent = tool.name;
-          tLabel.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-
-          tLeft.appendChild(tIcon);
-          tLeft.appendChild(tLabel);
-
-          const tActive = isToolActive(tool.id);
-          const tCheck = document.createElement('span');
-          tCheck.className = 'material-symbols-outlined notranslate sl-tool-check';
-          tCheck.style.fontSize = 'var(--sl-icon-compact)';
-          tCheck.style.color = 'var(--sl-mwc-accent, var(--sl-chat-accent))';
-          tCheck.style.opacity = tActive ? '1' : '0';
-          tCheck.textContent = 'check';
-
-          tWrap.appendChild(tLeft);
-          tWrap.appendChild(tCheck);
-          tItem.appendChild(tWrap);
-
-          tItem.onclick = async (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (isToolDisabled(tool.id)) return;
-            tItem.disabled = true;
-            try { await toggleNativeTool(tool.id); }
-            finally { if (toolsSubmenu.isConnected) syncToolsSubmenu(toolsSubmenu); }
-          };
-
-          toolsSubmenu.appendChild(tItem);
+        TOOL_DEFINITIONS.forEach(tool => {
+          toolsSubmenu.appendChild(buildToolMenuButton(tool));
         });
 
         toolsWrapper.appendChild(toolsBtn);
@@ -686,6 +814,12 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         toolsBtn.onclick = (e) => {
           e.preventDefault();
           e.stopPropagation();
+          content.querySelectorAll('.sl-hover-wrapper.sl-submenu-open').forEach(w => {
+            if (w !== toolsWrapper) {
+              w.classList.remove('sl-submenu-open');
+              w.querySelector(':scope > button')?.setAttribute('aria-expanded', 'false');
+            }
+          });
           const isOpen = toolsWrapper.classList.toggle('sl-submenu-open');
           if (isOpen) {
             syncToolsSubmenu(toolsSubmenu);
@@ -1518,7 +1652,14 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       const nextName = e.detail.modelName || formatModelSlug(nextId);
       const prevDomId = ($('ms-model-selector [data-test-id="model-name"]')?.textContent.trim() || '').replace(/^models\//, '');
       const prevDomName = $('ms-model-selector .title')?.textContent.trim() || '';
-      if (prevDomId && nextId && prevDomId !== nextId) staleNativeModelId = prevDomId;
+      if (prevDomId && nextId && prevDomId !== nextId) {
+        staleNativeModelId = prevDomId;
+        observedToolStates.clear();
+        syncActiveToolsChips();
+        ($$('.sl-tools-submenu') as Element[]).forEach((sub: Element) => {
+          if (sub.isConnected) syncToolsSubmenu(sub);
+        });
+      }
       if (prevDomName && nextName && prevDomName !== nextName) staleNativeModelName = prevDomName;
       rememberModel(nextId, nextName);
       const lbl = $('.sl-header-model-btn .model-label');
@@ -2922,7 +3063,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       const authorLabel = turn.querySelector('.author-label');
       if (!authorLabel) return;
 
-      const footerMsg = turn.querySelector('.turn-footer .status-message');
+      const footerMsg = turn.querySelector('.turn-footer .status-message, .turn-action-strip .status-message');
       const isEdited = footerMsg && (footerMsg.textContent || '').toLowerCase().includes('edit');
 
       let editedBadge = authorLabel.querySelector('.sl-model-edited-badge');
@@ -2945,6 +3086,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
 
   function performDOMUpdates() {
     if (!isEnabled()) return;
+    document.body?.classList.add('sl-modern-chat');
     if (getPreviewControls()) {
       reorganizeHeader();
       return;
@@ -2956,6 +3098,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     updateSidebarTokens();
     updateTurnNavigator();
     syncTurnTimestampsAndStatus();
+    syncActiveToolsChips();
     checkOpenMediaMenu();
     injectViewerElements();
     checkNativeSavingState();
@@ -3009,8 +3152,9 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     if (otherBtn) otherBtn.remove();
     const divider = $('.sl-divider');
     if (divider) divider.remove();
-    ($$('.sl-injected-header-item, .sl-header-menu-divider, .sl-header-trash-btn, .sl-header-model-btn, .sl-header-thinking-btn, .sl-header-settings-btn, .sl-custom-dropdown, .sl-drawer-backdrop') as Element[]).forEach(el => el.remove());
-    document.body?.classList.remove('sl-settings-open', 'sl-empty-chat', 'sl-reading-thinking-options', 'sl-switching-model', 'sl-syncing-model-picker');
+    document.documentElement?.removeAttribute('data-sl-tools-silenced');
+    ($$('.sl-active-tools, .sl-injected-header-item, .sl-header-menu-divider, .sl-header-trash-btn, .sl-header-model-btn, .sl-header-thinking-btn, .sl-header-settings-btn, .sl-custom-dropdown, .sl-drawer-backdrop') as Element[]).forEach(el => el.remove());
+    document.body?.classList.remove('sl-modern-chat', 'sl-settings-open', 'sl-empty-chat', 'sl-reading-thinking-options', 'sl-switching-model', 'sl-syncing-model-picker');
     ($$('.sl-backdrop-tint') as Element[]).forEach(node => node.classList.remove('sl-backdrop-tint'));
     const tokenHeader = $('.sl-token-section-header');
     if (tokenHeader) tokenHeader.remove();
@@ -3128,7 +3272,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         const relevant = mutations.filter(mutation => {
           const element = (mutation.target.nodeType === 1 ? mutation.target : mutation.target.parentElement) as Element | null;
           if (!element) return false;
-          if (element.closest('ms-autosize-textarea, textarea, input, .mat-ripple, .mat-mdc-button-ripple, .mat-mdc-focus-indicator, #sl-ct-snow-layer, #sl-ct-bg-layer, .sl-quote-highlight, .sl-rp-turn-header, .sl-word-counter, .sl-saving-pill')) {
+          if (element.closest('ms-autosize-textarea, textarea, input, .mat-ripple, .mat-mdc-button-ripple, .mat-mdc-focus-indicator, #sl-ct-snow-layer, #sl-ct-bg-layer, .sl-quote-highlight, .sl-rp-turn-header, .sl-word-counter, .sl-saving-pill, .sl-active-tools')) {
             return false;
           }
           return true;

@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a broken feature, UI glitch, or error in Studio.lab
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please redact emails, API keys, cookies, tokens, Drive IDs, and private conversation text before submitting.
+        For security vulnerabilities, use [SECURITY.md](../blob/stable-branch/SECURITY.md) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Studio.lab version
+      placeholder: e.g., 2.4.0
+    validations:
+      required: true
+  - type: input
+    id: gais-build
+    attributes:
+      label: GAIS build ID
+      description: Found under Settings → About → Live compatibility hooks.
+      placeholder: e.g., en_US.2dJ1h3kjR9E.2018.O
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: e.g., Chrome 131 / Edge 131 / Helium
+    validations:
+      required: true
+  - type: dropdown
+    id: layout
+    attributes:
+      label: Layout mode
+      options:
+        - Classic
+        - Bubble
+        - New layout (Modern Web Chat)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console errors / screenshots (redacted)
+      render: text

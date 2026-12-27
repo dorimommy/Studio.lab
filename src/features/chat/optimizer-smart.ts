@@ -7,6 +7,8 @@
 
   const AUTO_KEEP = 15;
   const BUFFERED_ATTRIBUTE = 'data-sl-buffered-turn';
+  const BUFFERED_EXCHANGE_ATTRIBUTE = 'data-sl-buffered-exchange';
+  const EXCHANGE_SELECTOR = '.chat-turn-exchange';
   const OLDER_TURNS_ATTRIBUTE = 'data-sl-older-turns';
   const STYLE_ID = 'sl-buffered-turn-style';
   let ctxRef: any = null;
@@ -69,7 +71,7 @@
   function start() {
     watcherScope = window.StudioLab.createScope();
     style = el(`<style id="${STYLE_ID}"></style>`) as HTMLElement;
-    style.textContent = `ms-chat-turn[${BUFFERED_ATTRIBUTE}]{display:none!important}`;
+    style.textContent = `ms-chat-turn[${BUFFERED_ATTRIBUTE}]{display:none!important}${EXCHANGE_SELECTOR}[${BUFFERED_EXCHANGE_ATTRIBUTE}]{display:none!important}`;
     (document.head || document.documentElement).appendChild(style);
     setupWatchers();
     applySmartOptimizer();
@@ -91,14 +93,52 @@
     return window.StudioLab.SELECTORS?.CHAT_TURN || 'ms-chat-turn';
   }
 
+  function isExchange(node: Element | null | undefined): node is Element {
+    return !!node?.matches?.(EXCHANGE_SELECTOR);
+  }
+
+  function belongsToCurrentParent(turn: Element | null | undefined): boolean {
+    if (!turn || !currentParent) return false;
+    if (turn.parentNode === currentParent) return true;
+    const parent = turn.parentNode as Element | null;
+    return isExchange(parent) && parent.parentNode === currentParent;
+  }
+
+  function exchangeTurns(exchange: Element): Element[] {
+    const sel = turnSelector();
+    return Array.from(exchange.children).filter(node => node.matches?.(sel));
+  }
+
+  function syncExchangeMarkers(): void {
+    if (!currentParent?.isConnected) return;
+    for (const child of Array.from(currentParent.children)) {
+      if (!isExchange(child)) continue;
+      const turns = exchangeTurns(child);
+      const allBuffered = turns.length > 0 && turns.every(turn => bufferedTurns.has(turn));
+      if (allBuffered) child.setAttribute(BUFFERED_EXCHANGE_ATTRIBUTE, '');
+      else child.removeAttribute(BUFFERED_EXCHANGE_ATTRIBUTE);
+    }
+  }
+
   function currentTurns() {
     if (!currentParent?.isConnected || parentRoute !== currentRoute()) return [];
-    return Array.from(currentParent.children).filter(node => node.matches?.(turnSelector()));
+    const sel = turnSelector();
+    const out: Element[] = [];
+    for (const child of Array.from(currentParent.children)) {
+      if (child.matches?.(sel)) out.push(child);
+      else if (isExchange(child)) out.push(...exchangeTurns(child));
+    }
+    return out;
   }
 
   function clearChat() {
     for (const turn of bufferedTurns) turn.removeAttribute(BUFFERED_ATTRIBUTE);
     bufferedTurns.clear();
+    if (currentParent) {
+      for (const child of Array.from(currentParent.children)) {
+        if (isExchange(child)) child.removeAttribute(BUFFERED_EXCHANGE_ATTRIBUTE);
+      }
+    }
     if (banner) banner.remove();
     banner = null;
     currentParent = null;
@@ -110,7 +150,9 @@
 
   function findCurrentTurns() {
     const all = $$(turnSelector());
-    const parent = all[all.length - 1]?.parentNode || null;
+    const last = all[all.length - 1];
+    const directParent = last?.parentNode as Element | null | undefined;
+    const parent = ((directParent && isExchange(directParent) ? directParent.parentNode : directParent) as Element | null) || null;
     if (parent !== currentParent || parentRoute !== currentRoute()) {
       const revealBeforeMount = !currentParent && parentRoute === currentRoute() && manualReveal;
       clearChat();
@@ -121,7 +163,7 @@
     }
     const turns = currentTurns();
     for (const turn of bufferedTurns) {
-      if (turn.parentNode !== currentParent || !turn.isConnected) {
+      if (!turn.isConnected || !belongsToCurrentParent(turn)) {
         turn.removeAttribute(BUFFERED_ATTRIBUTE);
         bufferedTurns.delete(turn);
       }
@@ -166,6 +208,7 @@
           bufferedTurns.add(turn);
         }
       }
+      syncExchangeMarkers();
       updateBanner(turns.length);
     } finally {
       applying = false;
@@ -182,6 +225,7 @@
     const count = typeof amount === 'number' && Number.isFinite(amount) ? Math.max(0, amount) : hidden.length;
     const restored = hidden.slice(Math.max(0, hidden.length - count));
     for (const turn of restored) unmark(turn);
+    syncExchangeMarkers();
     updateBanner(turns.length);
     return restored.length;
   }
@@ -297,8 +341,9 @@
     }, { capture: true });
     watcherScope.listen(document, 'focusin', (event: any) => {
       const turn = event.target.closest?.(turnSelector());
-      if (turn?.parentNode === currentParent && bufferedTurns.has(turn)) {
+      if (belongsToCurrentParent(turn) && bufferedTurns.has(turn)) {
         unmark(turn);
+        syncExchangeMarkers();
         updateBanner(currentTurns().length);
       }
     }, { capture: true });

@@ -203,7 +203,7 @@
     if (!header) {
       // Bubble layout omits .author-label; skip trace turns and anchor to footer or container.
       if (isModel && container.classList.contains('activity-trace-turn')) return;
-      const footer = isModel ? $('.turn-footer', turnNode) : null;
+      const footer = isModel ? $('.turn-footer, .turn-action-strip', turnNode) : null;
       if (footer) {
         header = footer;
         placement = 'footer';

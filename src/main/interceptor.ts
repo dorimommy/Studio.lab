@@ -1780,9 +1780,6 @@ import { parseGaisRoute } from '../shared/gais-route.ts';
       // The server answers a modified body with 403 "The caller does not have
       // permission", so the message is what tells a caller why, not the status.
       const error = ok ? null : String(raw || '').slice(0, 300);
-      window.dispatchEvent(new CustomEvent('__sl_continued', {
-        detail: { ok, status: xhr.status, text, error, length: raw.length, ts: Date.now() }
-      }));
       done({ ok, status: xhr.status, text, error });
     }, { once: true });
     try {

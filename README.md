@@ -12,6 +12,8 @@ Use Chrome 116 or newer, or a compatible Chromium browser.
 4. Choose **Load unpacked**, then select the extracted folder containing `manifest.json`.
 5. Open or reload [Google AI Studio](https://aistudio.google.com/). Its **Settings** button opens the combined Google AI Studio and Studio.lab settings.
 
+Release ZIPs contain prebuilt `dist/` bundles ready to load unpacked. If you clone the repository source directly, run `npm install && node build/build.mjs` first to generate `dist/`.
+
 To update, replace the files in the existing extension folder with the new release, click **Reload** on its extension card, and reload open AI Studio tabs. The extension also checks GitHub for release announcements; it does not install updates automatically.
 
 ## Chat and workspace features

@@ -98,7 +98,7 @@ function initUiCleaner(): void {
       title: 'Feedback Buttons',
       subtitle: 'clean-interface-feedback',
       icon: 'visibility_off',
-      css: `.turn-footer .response-feedback-button { display: none !important; }`,
+      css: `.turn-footer .response-feedback-button, .turn-action-strip .response-feedback-button, .turn-action-strip-feedback { display: none !important; }`,
       details: [{ icon: 'visibility_off', text: 'Hides the thumb up/down response feedback buttons.' }]
     },
     {

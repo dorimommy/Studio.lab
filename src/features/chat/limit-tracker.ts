@@ -30,12 +30,19 @@ function initLimitTracker(): void {
   ];
   const FALLBACK_CAP = 100;
 
+  const RING_RADIUS = 9;
+  const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
   let io: ReturnType<typeof scope> | null = null;
   let ctxRef: ModuleContext | null = null;
   let enabled = false;
   let data: LimitData | null = null;
   let lastModel: string | null = null;
   let badgeEl: HTMLButtonElement | null = null;
+  let ringProgressEl: Element | null = null;
+  let srLabelEl: Element | null = null;
+  let isInlineMount = false;
   let popoverEl: HTMLElement | null = null;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
   let started = false;
@@ -151,23 +158,94 @@ function initLimitTracker(): void {
     renderBadge();
   }
 
+  function detectedModel(): string | null {
+    const sel = $('ms-model-selector');
+    const txt = sel?.textContent || '';
+    const m = /(?:gemini|gemma)-[a-z0-9.-]+/.exec(txt);
+    return m ? shortName(m[0]) : null;
+  }
+
   function currentModel(): string | null {
     if (lastModel && data && data.counts[lastModel] != null) return lastModel;
     const models = data ? Object.keys(data.counts) : [];
     return models.length ? models[models.length - 1] : null;
   }
 
-  function badgeState(model: string | null): { text: string; tone: string } {
-    if (!model || !data) return { text: 'No requests yet today', tone: 'idle' };
+  function badgeState(model: string | null): { text: string; tone: string; ratio: number } {
+    const targetModel = model || detectedModel();
+    if (!model || !data) {
+      if (targetModel) {
+        const cap = capFor(targetModel);
+        return { text: `${targetModel}: 0/~${cap} today`, tone: 'idle', ratio: 0 };
+      }
+      return { text: 'No requests yet today', tone: 'idle', ratio: 0 };
+    }
     const used = data.counts[model] || 0;
     const cap = capFor(model);
+    const exact = !!(data.exhausted[model]?.limit || (data.caps && data.caps[model]));
     const reset = formatCountdown(msUntilPTMidnight(Date.now()));
-    if (data.exhausted[model]) return { text: `${model}: quota reached · resets in ${reset}`, tone: 'exhausted' };
-    const ratio = cap > 0 ? used / cap : 0;
+    if (data.exhausted[model]) {
+      return { text: `${model}: quota reached · resets in ${reset}`, tone: 'exhausted', ratio: 1 };
+    }
+    const ratio = cap > 0 ? Math.min(1, used / cap) : 0;
+    const capLabel = exact ? String(cap) : `~${cap}`;
     return {
-      text: `${model}: ${used}/${cap} · resets in ${reset}`,
-      tone: ratio >= 1 ? 'exhausted' : ratio >= 0.8 ? 'warn' : 'ok'
+      text: `${model}: ${used}/${capLabel} · resets in ${reset}`,
+      tone: ratio >= 1 ? 'exhausted' : ratio >= 0.8 ? 'warn' : 'ok',
+      ratio
     };
+  }
+
+  function buildRingContent(): boolean {
+    if (!badgeEl || typeof document.createElementNS !== 'function') return false;
+    badgeEl.textContent = '';
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'sl-limit-ring-svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const track = document.createElementNS(SVG_NS, 'circle');
+    track.setAttribute('class', 'sl-limit-ring-track');
+    track.setAttribute('cx', '12');
+    track.setAttribute('cy', '12');
+    track.setAttribute('r', String(RING_RADIUS));
+    const progress = document.createElementNS(SVG_NS, 'circle');
+    progress.setAttribute('class', 'sl-limit-ring-progress');
+    progress.setAttribute('cx', '12');
+    progress.setAttribute('cy', '12');
+    progress.setAttribute('r', String(RING_RADIUS));
+    progress.setAttribute('transform', 'rotate(-90 12 12)');
+    progress.setAttribute('stroke-dasharray', RING_CIRC.toFixed(2));
+    progress.setAttribute('stroke-dashoffset', RING_CIRC.toFixed(2));
+    svg.append(track, progress);
+    const sr = el('<span class="sl-sr-only"></span>');
+    badgeEl.append(svg, sr);
+    ringProgressEl = progress;
+    srLabelEl = sr;
+    return true;
+  }
+
+  function positionPopover(): void {
+    if (!popoverEl || !popoverEl.style) return;
+    if (badgeEl && typeof badgeEl.getBoundingClientRect === 'function') {
+      const rect = badgeEl.getBoundingClientRect();
+      const promptBox = $('ms-prompt-box');
+      const boxRect = promptBox && typeof promptBox.getBoundingClientRect === 'function'
+        ? promptBox.getBoundingClientRect()
+        : null;
+      if (rect && rect.height > 0 && rect.top > 0) {
+        const anchorTop = boxRect && boxRect.top > 0 ? Math.min(rect.top, boxRect.top) : rect.top;
+        const bottom = Math.max(16, Math.round(window.innerHeight - anchorTop + 10));
+        const right = Math.max(16, Math.round(window.innerWidth - rect.right));
+        popoverEl.style.bottom = `${Math.min(bottom, Math.max(60, window.innerHeight - 120))}px`;
+        popoverEl.style.right = `${Math.min(right, Math.max(16, window.innerWidth - 356))}px`;
+        return;
+      }
+    }
+    const promptBox = $('ms-prompt-box');
+    const bottom = promptBox && typeof promptBox.getBoundingClientRect === 'function'
+      ? Math.max(18, Math.round(window.innerHeight - promptBox.getBoundingClientRect().top + 52))
+      : 146;
+    popoverEl.style.bottom = `${Math.min(Math.max(bottom, 60), 362)}px`;
   }
 
   function closePopover(): void {
@@ -199,7 +277,7 @@ function initLimitTracker(): void {
         label.textContent = model;
         if (data.exhausted[model]) {
           const hit = el('<span class="sl-limit-hit"></span>');
-          hit.textContent = ' quota reached';
+          hit.textContent = data.exhausted[model].limit ? ' quota reached (429)' : ' quota reached';
           label.append(hit);
         }
         const usage = el('<span class="sl-limit-usage"></span>');
@@ -223,7 +301,10 @@ function initLimitTracker(): void {
       }
     }
 
-    const note = el('<p class="sl-limit-note">Counts are local estimates from this browser. Google does not publish exact daily caps — edit them to match your AI Studio project. A model is marked only when Google actually returns a 429 quota error.</p>');
+    const note = el('<p class="sl-limit-note">Counts are local estimates from this browser. Google does not expose text-chat daily quotas via web RPC (default caps are ballpark free-tier values) — a model is marked exact only on HTTP 429, or edit caps to match your project. </p>');
+    const link = el('<a class="sl-limit-link" target="_blank" rel="noopener noreferrer">Check exact limits in AI Studio</a>');
+    link.setAttribute('href', 'https://aistudio.google.com/rate-limit');
+    note.append(link);
     popoverEl.append(note);
   }
 
@@ -235,6 +316,7 @@ function initLimitTracker(): void {
     popoverEl = el('<div class="sl-limit-popover" role="dialog" aria-label="Daily request usage"></div>');
     document.body.appendChild(popoverEl);
     badgeEl?.setAttribute('aria-expanded', 'true');
+    positionPopover();
     renderPopover();
   }
 
@@ -244,17 +326,47 @@ function initLimitTracker(): void {
       badgeEl = el('<button type="button" class="sl-limit-badge" aria-haspopup="dialog" aria-expanded="false"></button>') as HTMLButtonElement;
       badgeEl.addEventListener('click', togglePopover);
     }
-    if (!badgeEl.isConnected) document.body.appendChild(badgeEl);
+    const trail = $('ms-prompt-box .button-wrapper.panel-controls-trailing');
+    const useInlineRing = !!(ctxRef?.state?.modernWebChatEnabled && trail && typeof trail.insertBefore === 'function');
+    if (useInlineRing) {
+      const anchor = trail.querySelector?.('ms-stt-button, ms-run-button') || null;
+      if (badgeEl.parentElement !== trail || (anchor && badgeEl.nextElementSibling !== anchor)) {
+        trail.insertBefore(badgeEl, anchor);
+      }
+      if (!isInlineMount) {
+        isInlineMount = buildRingContent();
+        badgeEl.classList?.add('sl-limit-ring');
+        if (badgeEl.style) badgeEl.style.bottom = '';
+      }
+    } else {
+      if (isInlineMount) {
+        isInlineMount = false;
+        ringProgressEl = null;
+        srLabelEl = null;
+        badgeEl.classList?.remove('sl-limit-ring');
+      }
+      if (badgeEl.parentElement !== document.body) document.body.appendChild(badgeEl);
+    }
     const state = badgeState(currentModel());
-    badgeEl.textContent = state.text;
     badgeEl.dataset.tone = state.tone;
-    const promptBox = $('ms-prompt-box');
-    const bottom = promptBox && typeof promptBox.getBoundingClientRect === 'function'
-      ? Math.max(18, Math.round(window.innerHeight - promptBox.getBoundingClientRect().top + 10))
-      : 104;
-    if (badgeEl.style) badgeEl.style.bottom = `${Math.min(Math.max(bottom, 18), 320)}px`;
+    badgeEl.setAttribute('aria-label', state.text);
+    badgeEl.setAttribute('title', state.text);
+    if (isInlineMount && ringProgressEl && srLabelEl) {
+      srLabelEl.textContent = state.text;
+      const visualRatio = state.ratio > 0 ? Math.max(0.06, Math.min(1, state.ratio)) : 0;
+      const offset = RING_CIRC * (1 - visualRatio);
+      ringProgressEl.setAttribute('stroke-dashoffset', offset.toFixed(2));
+      (ringProgressEl as SVGElement).style.opacity = visualRatio > 0 ? '1' : '0';
+    } else {
+      badgeEl.textContent = state.text;
+      const promptBox = $('ms-prompt-box');
+      const bottom = promptBox && typeof promptBox.getBoundingClientRect === 'function'
+        ? Math.max(18, Math.round(window.innerHeight - promptBox.getBoundingClientRect().top + 10))
+        : 104;
+      if (badgeEl.style) badgeEl.style.bottom = `${Math.min(Math.max(bottom, 18), 320)}px`;
+    }
     if (popoverEl) {
-      if (popoverEl.style) popoverEl.style.bottom = `${Math.min(Math.max(bottom + 42, 60), 362)}px`;
+      positionPopover();
       renderPopover();
     }
   }
@@ -282,6 +394,9 @@ function initLimitTracker(): void {
       const target = event.target as Node | null;
       if (target && !popoverEl.contains(target) && !badgeEl?.contains(target)) closePopover();
     });
+    io.on(window, 'resize', () => {
+      if (enabled && popoverEl) positionPopover();
+    });
     io.every(30000, tick);
     loadData().then(async () => {
       if (!enabled) return;
@@ -304,6 +419,9 @@ function initLimitTracker(): void {
       badgeEl.remove();
       badgeEl = null;
     }
+    ringProgressEl = null;
+    srLabelEl = null;
+    isInlineMount = false;
     closePopover();
   }
 
@@ -327,10 +445,13 @@ function initLimitTracker(): void {
     },
     onStateChange() {
       const active = !!ctxRef?.state?.limitTrackerEnabled;
-      if (active === enabled) return;
-      enabled = active;
-      if (enabled) start();
-      else stop();
+      if (active !== enabled) {
+        enabled = active;
+        if (enabled) start();
+        else stop();
+      } else if (enabled) {
+        renderBadge();
+      }
     },
     onRouteChange() {
       if (enabled) renderBadge();

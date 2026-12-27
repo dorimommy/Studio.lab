@@ -1,5 +1,25 @@
 # Studio.lab Changelog
 
+## v2.4.0
+
+**Composer & Tools Overhaul, Redesigned Draft Indicator, Profile Preset JSON, Selective Library Export & GAIS Dec 27 Compatibility**
+
+* **Changed:** Simplified the `Restored unsaved draft` banner (`src/features/chat/draft-saver.ts`, `styles/sl-panel.css`) to match the prompt box surface (`var(--color-v3-surface-container-high, #252525)`, no border, blur, or shadow) with primary text color, two `32×32px` icon buttons (`delete` to discard, `close` to dismiss), `role="status"` / `aria-live="polite"`, and light-theme parity; tightened `ms-prompt-box .prompt-box-container` padding and wired an automatic CSS custom-property CRC system (`--sl-crc-inner`, `--sl-crc-pad`, `--sl-crc-border`, `--sl-crc-outer`) shared with `.sl-draft-indicator` and inner controls while keeping the two bars visually separate.
+* **Changed:** Rebuilt **New layout** `Tools` and composer trailing controls (`src/features/chat/modern-web-chat.ts`, `styles/modern-web-chat.css`, `src/features/chat/limit-tracker.ts`):
+  * Active tools render as uniform single-button removable chips (`[icon ShortName ×]`) for `1..N` tools; clicking a chip turns off that tool directly with no extra popover.
+  * Submenu items absent from the current model's `ms-run-settings` (such as `Grounding with Google Maps` on `gemini-4-hydrogen`) are hidden dynamically while real Google mutual-exclusion disabled states stay visible and accurate.
+  * Matched chip and submenu spacing, radii, typography, and shadows to `[+]`, `[A]`, and the `+` menu (`8px` gaps, `10px / 6px / 6px / 8px` chip padding, `#d4d4d4`, weight `500`, `8px` submenu radius, no mouse-click focus outline), excluded chips from attachment `button[aria-label*="Remove" i]` rules, and cleared cached tool state on model switch.
+  * Added `URL context` alias matching for `Browse the url context`, merged the trailing `[Mic / Send / Stop]` button into a `32×32px` rounded square, and moved the inline SVG quota ring beside it (scoped strictly to `body.sl-modern-chat`).
+* **Fixed:** Google AI Studio Dec 27 build compatibility (`en_US.2dJ1h3kjR9E.2018.O`):
+  * Added `.chat-turn-exchange` support (`data-sl-buffered-exchange`) in `optimizer-smart.ts` and structural fallback discovery in `progressive-chat-render.ts`.
+  * Added `data-sl-native-settings-opening` mask in `native-settings.ts` and reset dialog `margin`/`border`/`outline` in `styles/sl-panel.css` to eliminate the Settings double-open flash and `1px`/`3px` shift.
+  * Updated `ui-cleaner.ts` (`.turn-action-strip-feedback`), `word-counter.ts` (`.turn-action-strip`), and `modern-web-chat.ts` (`.turn-action-strip .status-message`); removed duplicate `Active` badge on the Theme tab in `shell.ts`; cleaned up unused `__sl_continued` dispatch in `interceptor.ts`; fixed case-sensitive model-ID detection in `limit-tracker.ts`.
+* **Added:** Preset JSON export/import and a compact `.sl-preset-switcher` chip in `default-profile.ts`.
+* **Added:** Selective conversation checkboxes, date-range filters, and incremental backup export in `chat-export.ts`.
+* **Added:** GitHub community health files (`CONTRIBUTING.md`, `SUPPORT.md`, `CITATION.cff`, `.github/CODEOWNERS`, `.github/PULL_REQUEST_TEMPLATE.md`, and `.github/ISSUE_TEMPLATE/` forms).
+* **Changed:** Untracked generated `dist/` bundles from Git so the repository shows pure TypeScript (`src/`) source; `dist/` is still built locally via `node build/build.mjs` and packaged ready-to-load inside release ZIPs.
+* **Changed:** Removed `Hoàng The Elegant` from `AUTHORS` and `CITATION.cff`.
+
 ## v2.3.2
 
 **Fast Chat Opening (Dec 25 Build), Named Profile Presets, Printable Library Export & Live Diagnostics**

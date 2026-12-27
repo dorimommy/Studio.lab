@@ -2,6 +2,7 @@ import { INITIAL_RENDER_PREFERENCE_KEY, isSavedChatRoute, type MainCoreApi, type
 
 interface LayoutSpec {
   mode?: 'ids' | 'exchanges';
+  dynamic?: boolean;
   ids: string;
   owner: string;
   element: string;
@@ -12,6 +13,8 @@ interface LayoutSpec {
   repeat: string;
   store?: string;
   storeMap?: string;
+  bKey?: string;
+  oKey?: string;
 }
 
 interface AngularSignal<T> {
@@ -180,7 +183,8 @@ function initProgressiveChatRender(): void {
   }
 
   function getSessionElement(state: ProgressiveState): Element | undefined {
-    return (state.context[state.layout.element] as { nativeElement?: Element } | undefined)?.nativeElement;
+    const key = state.layout.element;
+    return key ? (state.context[key] as { nativeElement?: Element } | undefined)?.nativeElement : undefined;
   }
 
   function release(state: ProgressiveState): void {
@@ -639,12 +643,21 @@ function initProgressiveChatRender(): void {
     });
   }
 
-  // Check metadata.sa (Dec 25), metadata.oa (Dec 22), metadata.ka (Dec 4), metadata.da (Oct 20).
+  // Check metadata.sa (Dec 25), metadata.oa (Dec 22), metadata.ka (Dec 4), metadata.da (Oct 20), then structural fallback.
   function getSelectors(metadata: ComponentMetadata | undefined): unknown[] | null {
     if (Array.isArray(metadata?.sa)) return metadata.sa;
     if (Array.isArray(metadata?.oa)) return metadata.oa;
     if (Array.isArray(metadata?.ka)) return metadata.ka;
     if (Array.isArray(metadata?.da)) return metadata.da;
+    if (!metadata || typeof metadata !== 'object') return null;
+    for (const key of Object.getOwnPropertyNames(metadata)) {
+      const desc = Object.getOwnPropertyDescriptor(metadata, key);
+      const val = desc && 'value' in desc ? desc.value : undefined;
+      if (Array.isArray(val) && val.length === 1 && Array.isArray(val[0]) && val[0].length === 1 &&
+          typeof val[0][0] === 'string' && /^ms-[a-z-]+$/.test(val[0][0])) {
+        return val;
+      }
+    }
     return null;
   }
 
@@ -772,28 +785,53 @@ function initProgressiveChatRender(): void {
     scrollHookActive = true;
   }
 
+  function findSessionElementKey(context: Record<string, unknown>, preferred: string): string | null {
+    if (preferred) {
+      const ref = context[preferred] as { nativeElement?: Element } | undefined;
+      if (ref?.nativeElement?.tagName === 'MS-CHAT-SESSION') return preferred;
+    }
+    for (const key of Object.getOwnPropertyNames(context)) {
+      const desc = Object.getOwnPropertyDescriptor(context, key);
+      const val = desc && 'value' in desc ? (desc.value as { nativeElement?: Element } | undefined) : undefined;
+      if (val && typeof val === 'object' && val.nativeElement?.tagName === 'MS-CHAT-SESSION') return key;
+    }
+    return null;
+  }
+
   function makeProxy(context: Record<string, unknown>, signal: <T>(initial: T) => AngularSignal<T>, layout: LayoutSpec): object {
     if (!context || typeof WeakRef !== 'function') return context;
-    const descriptor = Object.getOwnPropertyDescriptor(context, layout.ids);
     const isExchangeLayout = layout.mode === 'exchanges';
+    let effectiveLayout = layout;
     if (isExchangeLayout) {
-      const storeObj = layout.store ? (context[layout.store] as Record<string, unknown> | undefined) : undefined;
-      const storeFn = layout.storeMap ? storeObj?.[layout.storeMap] : undefined;
-      if (typeof context[layout.ids] !== 'function' || typeof context[layout.owner] !== 'function' ||
-          typeof context.fL !== 'function' || typeof context[layout.sideBySide] !== 'function' ||
-          typeof storeFn !== 'function' || (descriptor && descriptor.configurable === false && descriptor.writable === false)) {
+      const elementKey = findSessionElementKey(context, layout.element);
+      if (!elementKey) {
+        if (layout.dynamic) return context;
+      } else if (elementKey !== layout.element) {
+        effectiveLayout = { ...layout, element: elementKey };
+      }
+      if (typeof context[effectiveLayout.owner] !== 'function' || typeof context[effectiveLayout.sideBySide] !== 'function') {
         return context;
       }
+      if (!effectiveLayout.dynamic) {
+        const descriptor = Object.getOwnPropertyDescriptor(context, effectiveLayout.ids);
+        const storeObj = effectiveLayout.store ? (context[effectiveLayout.store] as Record<string, unknown> | undefined) : undefined;
+        const storeFn = effectiveLayout.storeMap ? storeObj?.[effectiveLayout.storeMap] : undefined;
+        if (typeof context[effectiveLayout.ids] !== 'function' || typeof context.fL !== 'function' ||
+            typeof storeFn !== 'function' || (descriptor && descriptor.configurable === false && descriptor.writable === false)) {
+          return context;
+        }
+      }
     } else {
+      const descriptor = Object.getOwnPropertyDescriptor(context, effectiveLayout.ids);
       const store = context.A as { F?: unknown } | undefined;
-      if (typeof context[layout.ids] !== 'function' || typeof context[layout.owner] !== 'function' ||
+      if (typeof context[effectiveLayout.ids] !== 'function' || typeof context[effectiveLayout.owner] !== 'function' ||
           typeof store?.F !== 'function' || (descriptor && descriptor.configurable === false && descriptor.writable === false)) {
         return context;
       }
     }
     const state: ProgressiveState = {
       context,
-      layout,
+      layout: effectiveLayout,
       owner: undefined,
       count: signal(0),
       epoch: signal(0),
@@ -823,11 +861,15 @@ function initProgressiveChatRender(): void {
     const methods = new Map<PropertyKey, { original: Function; bound: Function }>();
     state.reference = new WeakRef(state);
     const read = () => {
-      try { return isExchangeLayout ? visibleExchanges(state) : visibleIds(state); }
+      try {
+        if (isExchangeLayout && !state.layout.ids) return undefined;
+        return isExchangeLayout ? visibleExchanges(state) : visibleIds(state);
+      }
       catch (_) {
         state.full = true;
         release(state);
-        const raw = callMethod(context, layout.ids);
+        if (!state.layout.ids) return undefined;
+        const raw = callMethod(context, state.layout.ids);
         if (isExchangeLayout && isValidExchangeList(raw)) {
           const totalChunks = countExchangeChunks(raw);
           total = rendered = totalChunks;
@@ -842,7 +884,7 @@ function initProgressiveChatRender(): void {
     };
     const proxy = new Proxy(context, {
       get(target, property) {
-        if (property === layout.ids) return read;
+        if (state.layout.ids && property === state.layout.ids) return read;
         const value = Reflect.get(target, property, target);
         if (typeof value !== 'function' || Object.hasOwn(target, property)) return value;
         let prototype: object | null = Object.getPrototypeOf(target);
@@ -938,7 +980,36 @@ function initProgressiveChatRender(): void {
     return probe() === 1;
   }
 
-  function compatibleTemplate(metadata: ComponentMetadata): LayoutSpec | null {
+  function findIvyHelper(namespace: Record<string, unknown>, preferred: string, matcher: RegExp): string | null {
+    const check = (key: string): boolean => {
+      const desc = Object.getOwnPropertyDescriptor(namespace, key);
+      if (!desc || !('value' in desc) || typeof desc.value !== 'function' || !desc.configurable || !desc.writable) return false;
+      try { return matcher.test(Function.prototype.toString.call(desc.value).replace(/\s+/g, ' ')); }
+      catch (_) { return false; }
+    };
+    if (check(preferred)) return preferred;
+    for (const key of Object.getOwnPropertyNames(namespace)) {
+      if (key === preferred) continue;
+      if (check(key)) return key;
+    }
+    return null;
+  }
+
+  function extractExchangeListKey(childTpl: Function, oKey: string): string | null {
+    try {
+      const src = Function.prototype.toString.call(childTpl).replace(/\s+/g, '');
+      const escapedO = oKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = src.match(new RegExp('(?:[\\w$]+=_\\.' + escapedO + '\\(\\)[,;]|_\\.' + escapedO + '\\(\\)\\.)[\\w$]+\\((?:[\\w$]+\\.)?([\\w$]+)\\(\\)\\)')) ||
+        src.match(/_\.[\w$]+\((?:[\w$]+=_[\w$.]+\(\),[\w$]+\.)?[\w$]*\.?([\w$]+)\(\)\)/);
+      if (m && m[1]) return m[1];
+      const simple = src.match(/\.([A-Za-z_$][\w$]*)\(\)\)\s*\}?$/);
+      return simple ? simple[1] : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function compatibleTemplate(metadata: ComponentMetadata, namespace: Record<string, unknown>): LayoutSpec | null {
     const selectors = getSelectors(metadata);
     if (!selectors || selectors.length !== 1 ||
         JSON.stringify(selectors[0]) !== '["ms-chat-session"]' || typeof metadata.template !== 'function') return null;
@@ -950,12 +1021,38 @@ function initProgressiveChatRender(): void {
         new RegExp('\\.' + layout.repeat + '\\([\\w$]+\\)').test(source));
       if (legacy) return legacy;
     }
-    if (source.includes('"programmaticScroll"') &&
-        /\.fL\(\)/.test(source) && /\.hoa\(\)/.test(source) && /\.Cy\(\)/.test(source) &&
-        /_\.B\(\d+,[\w$]+,2,0\)/.test(source)) {
-      return layouts.find(layout => layout.mode === 'exchanges') || null;
+    if (!source.includes('"programmaticScroll"')) return null;
+    const bKey = findIvyHelper(namespace, 'B', /NgControlFlow/);
+    const oKey = findIvyHelper(namespace, 'O', /function\([\w$]+=1\)\{for\(.*\[14\].*\[8\]\}/);
+    const known = layouts.find(layout => layout.mode === 'exchanges');
+    if (known && /\.fL\(\)/.test(source) && /\.hoa\(\)/.test(source) && /\.Cy\(\)/.test(source) &&
+        new RegExp('_\\.' + (bKey || 'B') + '\\(\\d+,[\\w$]+,2,0\\)').test(source)) {
+      return { ...known, bKey: bKey || 'B', oKey: oKey || 'O' };
     }
-    return null;
+    if (!bKey || !oKey) return null;
+    const sideBySideEntry = Object.entries(metadata.inputs || {}).find(([, val]) => Array.isArray(val) && val[1] === 'isSideBySide');
+    const sideBySideKey = sideBySideEntry?.[0];
+    if (!sideBySideKey) return null;
+    const slotMatch = source.match(new RegExp('_\\.' + bKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\((\\d+),[\\w$]+,2,0\\)'));
+    if (!slotMatch) return null;
+    const slot = slotMatch[1];
+    const ownerMatch = source.match(new RegExp('\\(\\(?[\\w$]+=\\w+\\.([\\w$]+)\\(\\)\\)\\?' + slot + ':-1|\\b\\w+\\.([\\w$]+)\\(\\)\\?' + slot + ':-1'));
+    const ownerKey = ownerMatch?.[1] || ownerMatch?.[2];
+    if (!ownerKey) return null;
+    return {
+      mode: 'exchanges',
+      dynamic: true,
+      ids: '',
+      owner: ownerKey,
+      element: '',
+      sideBySide: sideBySideKey,
+      agent: '',
+      groupIds: '',
+      unwrap: '',
+      repeat: '',
+      bKey,
+      oKey
+    };
   }
 
   function finish(nextStatus: string): void {
@@ -971,13 +1068,34 @@ function initProgressiveChatRender(): void {
       const candidate = namespace[key];
       if (compatibleSignal(candidate)) return candidate;
     }
+    for (const key of Object.getOwnPropertyNames(namespace)) {
+      if (key === 'P' || key === 'N') continue;
+      const desc = Object.getOwnPropertyDescriptor(namespace, key);
+      if (!desc || !('value' in desc) || typeof desc.value !== 'function' || desc.value.length > 2) continue;
+      try {
+        if (compatibleSignal(desc.value)) return desc.value;
+      } catch (_) {}
+    }
     return null;
   }
 
   function watchExport(namespace: unknown): void {
     if (!namespace || typeof namespace !== 'object') { finish('unsupported'); return; }
     const ns = namespace as Record<string, unknown>;
-    const retain = ['Oe', 'gf', 'x', 'w'].map(name => watchComponentExport(ns, name)).filter((fn): fn is () => boolean => Boolean(fn));
+    const names = ['Oe', 'gf', 'x', 'w'];
+    const extras: string[] = [];
+    for (const key of Object.getOwnPropertyNames(ns)) {
+      if (names.includes(key) || extras.length >= 2) continue;
+      const desc = Object.getOwnPropertyDescriptor(ns, key);
+      if (!desc || !('value' in desc) || !desc.configurable || !desc.writable || typeof desc.value !== 'function') continue;
+      try {
+        const src = Function.prototype.toString.call(desc.value);
+        if (src.length < 1500 && /\btemplate\b/.test(src) && /Object\.assign/.test(src) && !isForwardRefLike(src) && looksLikeComponentFactory(desc.value)) {
+          extras.push(key);
+        }
+      } catch (_) {}
+    }
+    const retain = [...names, ...extras].map(name => watchComponentExport(ns, name)).filter((fn): fn is () => boolean => Boolean(fn));
     if (!retain.length) { finish('unsupported'); return; }
     retainExport = () => retain.reduce((active, watch) => watch() || active, false);
   }
@@ -1008,7 +1126,7 @@ function initProgressiveChatRender(): void {
           let signal: (<T>(initial: T) => AngularSignal<T>) | null = null;
           try {
             signal = findSignalFactory(namespace);
-            if (signal) layout = compatibleTemplate(metadata);
+            if (signal) layout = compatibleTemplate(metadata, namespace);
           } catch (_) {}
           if (!layout || typeof metadata.template !== 'function' || !signal) {
             finish('unsupported');
@@ -1045,14 +1163,16 @@ function initProgressiveChatRender(): void {
             }
             schedule(state);
           };
-          const wrapExchangeListView = (listTemplate: Function): Function => {
+          const bKey = matchedLayout.bKey || 'B';
+          const oKey = matchedLayout.oKey || 'O';
+          const wrapExchangeListView = (listTemplate: Function, dynamicIdsKey: string | null): Function => {
             return function (this: unknown, rf: number, viewCtx: unknown) {
               if (!(rf & 2)) return Reflect.apply(listTemplate, this, arguments);
-              const oDesc = Object.getOwnPropertyDescriptor(namespace, 'O');
-              if (typeof namespace.O !== 'function' || (oDesc && (!oDesc.configurable || !oDesc.writable))) {
+              const oDesc = Object.getOwnPropertyDescriptor(namespace, oKey);
+              if (typeof namespace[oKey] !== 'function' || (oDesc && (!oDesc.configurable || !oDesc.writable))) {
                 return Reflect.apply(listTemplate, this, arguments);
               }
-              const prevO = namespace.O as Function;
+              const prevO = namespace[oKey] as Function;
               let touchedState: ProgressiveState | undefined;
               const started = now();
               let complete = false;
@@ -1060,19 +1180,28 @@ function initProgressiveChatRender(): void {
                 const raw = Reflect.apply(prevO, this, arguments);
                 if (raw && typeof raw === 'object') {
                   const state = stateByContext.get(raw);
-                  if (state) touchedState = state;
+                  if (state) {
+                    touchedState = state;
+                    if (dynamicIdsKey && !state.layout.ids) {
+                      const desc = Object.getOwnPropertyDescriptor(raw, dynamicIdsKey);
+                      if (typeof (raw as Record<string, unknown>)[dynamicIdsKey] === 'function' &&
+                          (!desc || desc.configurable || desc.writable)) {
+                        state.layout = { ...state.layout, ids: dynamicIdsKey };
+                      }
+                    }
+                  }
                   const proxied = byContext.get(raw);
                   if (proxied) return proxied;
                 }
                 return raw;
               };
-              namespace.O = wrappedO;
+              namespace[oKey] = wrappedO;
               try {
                 const out = Reflect.apply(listTemplate, this, arguments);
                 complete = true;
                 return out;
               } finally {
-                if (namespace.O === wrappedO) namespace.O = prevO;
+                if (namespace[oKey] === wrappedO) namespace[oKey] = prevO;
                 if (complete && touchedState) commitIfPending(touchedState, started);
               }
             };
@@ -1086,21 +1215,22 @@ function initProgressiveChatRender(): void {
             }
             const started = now();
             let complete = false;
-            const bDesc = isExchangeLayout && (flags & 1) ? Object.getOwnPropertyDescriptor(namespace, 'B') : undefined;
-            const canWrapB = isExchangeLayout && (flags & 1) && typeof namespace.B === 'function' && (!bDesc || (bDesc.configurable && bDesc.writable));
-            const prevB = canWrapB ? (namespace.B as Function) : null;
+            const bDesc = isExchangeLayout && (flags & 1) ? Object.getOwnPropertyDescriptor(namespace, bKey) : undefined;
+            const canWrapB = isExchangeLayout && (flags & 1) && typeof namespace[bKey] === 'function' && (!bDesc || (bDesc.configurable && bDesc.writable));
+            const prevB = canWrapB ? (namespace[bKey] as Function) : null;
             const wrappedB = prevB ? function (this: unknown, index: number, childTpl: unknown, decls: unknown, vars: unknown) {
               const args = Array.from(arguments);
               if (decls === 2 && vars === 0 && typeof childTpl === 'function') {
                 try {
-                  if (/\.lK\(\)/.test(Function.prototype.toString.call(childTpl))) {
-                    args[1] = wrapExchangeListView(childTpl);
+                  const key = matchedLayout.dynamic ? extractExchangeListKey(childTpl, oKey) : matchedLayout.ids;
+                  if (key && new RegExp('\\.' + key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\(\\)').test(Function.prototype.toString.call(childTpl))) {
+                    args[1] = wrapExchangeListView(childTpl, matchedLayout.dynamic ? key : null);
                   }
                 } catch (_) {}
               }
               return Reflect.apply(prevB, this, args);
             } : null;
-            if (wrappedB) namespace.B = wrappedB;
+            if (wrappedB) namespace[bKey] = wrappedB;
             try {
               if ((flags & 2) && isExchangeLayout) {
                 const activeState = stateByContext.get(context);
@@ -1110,7 +1240,7 @@ function initProgressiveChatRender(): void {
               complete = true;
               return result;
             } finally {
-              if (wrappedB && namespace.B === wrappedB && prevB) namespace.B = prevB;
+              if (wrappedB && namespace[bKey] === wrappedB && prevB) namespace[bKey] = prevB;
               if (complete && (flags & 2)) {
                 commitIfPending(stateByContext.get(context), started);
               }

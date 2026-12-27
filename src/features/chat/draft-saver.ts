@@ -226,11 +226,16 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const promptBox = textarea.closest('ms-prompt-box');
     if (!promptBox) return;
     indicatorEl = el(
-      '<div class="sl-draft-indicator">' +
-      '<span class="material-symbols-outlined notranslate sl-draft-icon">history</span>' +
+      '<div class="sl-draft-indicator" role="status" aria-live="polite">' +
       '<span class="sl-draft-indicator-text">Restored unsaved draft</span>' +
-      '<button type="button" class="sl-draft-discard-btn">Discard</button>' +
-      '<button type="button" class="sl-draft-close-btn" title="Dismiss">×</button>' +
+      '<div class="sl-draft-actions">' +
+      '<button type="button" class="sl-draft-discard-btn" aria-label="Discard draft" title="Discard draft">' +
+      '<span class="material-symbols-outlined notranslate" aria-hidden="true">delete</span>' +
+      '</button>' +
+      '<button type="button" class="sl-draft-close-btn" aria-label="Dismiss restored draft notice" title="Dismiss">' +
+      '<span class="material-symbols-outlined notranslate" aria-hidden="true">close</span>' +
+      '</button>' +
+      '</div>' +
       '</div>'
     );
     $('.sl-draft-discard-btn', indicatorEl).onclick = (event: Event) => {

@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: Studio.lab
+message: If you reference or build upon Studio.lab, please cite it using the metadata below.
+type: software
+authors:
+  - name: Dorimommy
+    alias: Doriana
+repository-code: https://github.com/dorimommy/Studio.lab
+url: https://mommies.dev/
+abstract: An unofficial Chromium extension for Google AI Studio providing progressive chat opening, response recovery, workspace controls, export tools, and optional preference sync.
+keywords:
+  - google-ai-studio
+  - chrome-extension
+  - manifest-v3
+  - browser-extension
+  - typescript
+version: 2.4.0
+date-released: '2026-12-27'
+license-url: https://github.com/dorimommy/Studio.lab/blob/stable-branch/LICENSE

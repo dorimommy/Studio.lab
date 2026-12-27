@@ -325,8 +325,10 @@ function initDefaultProfile(): void {
       if (!isNewChatRoute()) return;
       if (isAutoApplying) return;
 
-      readStorage([STORAGE_KEY]).then(res => {
+      readStorage([STORAGE_KEY, PROFILES_KEY]).then(res => {
         if (!isActive()) return;
+        switcherPresets = normalizeNamedProfiles(res[PROFILES_KEY]);
+        syncSwitcher();
         if (!res[STORAGE_KEY]) return;
         if (!isNewChatRoute()) return;
 
@@ -365,17 +367,163 @@ function initDefaultProfile(): void {
     }, 150);
   }
 
+  function onStartupTick(): void {
+    if (!isActive()) return;
+    if (isNewChatRoute()) {
+      triggerAutoApply();
+      return;
+    }
+    readStorage([PROFILES_KEY]).then(data => {
+      if (!isActive()) return;
+      switcherPresets = normalizeNamedProfiles(data[PROFILES_KEY]);
+      syncSwitcher();
+    }).catch(() => {});
+  }
+
   lifetime.add(studio.onExtensionInvalidated(() => lifetime.dispose()));
   lifetime.add(() => { isAutoApplying = false; autoApplyTimeout = null; });
   lifetime.listen(window, '__sl_routeChanged', e => {
     const url = ((e as CustomEvent)?.detail as { url?: string } | undefined)?.url || location.href;
     if (url && isNewChatRoute(url)) triggerAutoApply();
+    syncSwitcher();
   });
 
+  // Compact in-chat preset switcher pill (shown only on prompt routes when saved presets exist).
+  let switcherHost: HTMLElement | null = null;
+  let switcherPopover: HTMLElement | null = null;
+  let switcherChip: HTMLButtonElement | null = null;
+  let switcherPresets: NamedProfile[] = [];
+  let switcherFeedbackTimer: (() => void) | null = null;
+  let switcherOpen = false;
+
+  function isPromptRoute(): boolean {
+    return parseGaisRoute(location.pathname).isPromptRoute;
+  }
+
+  function closeSwitcher(restoreFocus = false): void {
+    switcherOpen = false;
+    if (switcherPopover) switcherPopover.hidden = true;
+    switcherChip?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) switcherChip?.focus();
+  }
+
+  function removeSwitcher(): void {
+    closeSwitcher(false);
+    if (switcherFeedbackTimer) { switcherFeedbackTimer(); switcherFeedbackTimer = null; }
+    switcherHost?.remove();
+    switcherHost = null;
+    switcherPopover = null;
+    switcherChip = null;
+  }
+
+  function positionSwitcher(): void {
+    if (!switcherHost || !document.body) return;
+    const promptBox = $<HTMLElement>('ms-prompt-box');
+    const limitBadge = $<HTMLElement>('.sl-limit-badge');
+    let bottomPx = 108;
+    if (promptBox && typeof promptBox.getBoundingClientRect === 'function') {
+      const rect = promptBox.getBoundingClientRect();
+      if (rect && rect.top > 0 && window.innerHeight > rect.top) {
+        bottomPx = Math.max(16, Math.round(window.innerHeight - rect.top + 8));
+      }
+    }
+    if (limitBadge && typeof limitBadge.getBoundingClientRect === 'function') {
+      const bRect = limitBadge.getBoundingClientRect();
+      if (bRect && bRect.height > 0 && bRect.top > 0) {
+        const aboveBadge = Math.round(window.innerHeight - bRect.top + 6);
+        if (Math.abs(aboveBadge - bottomPx) < 40) bottomPx = aboveBadge;
+      }
+    }
+    switcherHost.style.bottom = bottomPx + 'px';
+  }
+
+  function renderSwitcherMenu(): void {
+    if (!switcherPopover) return;
+    switcherPopover.replaceChildren();
+    for (const item of switcherPresets) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sl-preset-item';
+      btn.setAttribute('role', 'menuitem');
+      const title = document.createElement('span');
+      title.className = 'sl-preset-item-name';
+      title.textContent = item.name;
+      const meta = document.createElement('span');
+      meta.className = 'sl-preset-item-meta';
+      meta.textContent = item.profile.model || '';
+      btn.append(title, meta);
+      btn.addEventListener('click', async () => {
+        closeSwitcher(true);
+        const result = await executeInMainWorld<boolean | { error?: string }>('__sl_applyProfile', { profile: item.profile });
+        if (!isActive() || !switcherChip) return;
+        if (switcherFeedbackTimer) switcherFeedbackTimer();
+        switcherChip.textContent = result === true ? 'Applied: ' + item.name : 'Open chat first';
+        switcherFeedbackTimer = lifetime.timeout(() => {
+          switcherFeedbackTimer = null;
+          if (switcherChip) switcherChip.textContent = 'Presets (' + switcherPresets.length + ')';
+        }, 2000);
+      });
+      switcherPopover.appendChild(btn);
+    }
+  }
+
+  function syncSwitcher(): void {
+    if (!isActive() || !document.body || !isPromptRoute() || !switcherPresets.length) {
+      removeSwitcher();
+      return;
+    }
+    if (!switcherHost?.isConnected) {
+      switcherHost = document.createElement('div');
+      switcherHost.className = 'sl-preset-switcher';
+      switcherChip = document.createElement('button');
+      switcherChip.type = 'button';
+      switcherChip.className = 'sl-preset-chip';
+      switcherChip.setAttribute('aria-haspopup', 'menu');
+      switcherChip.setAttribute('aria-expanded', 'false');
+      switcherPopover = document.createElement('div');
+      switcherPopover.className = 'sl-preset-popover';
+      switcherPopover.setAttribute('role', 'menu');
+      switcherPopover.hidden = true;
+      switcherChip.addEventListener('click', event => {
+        event.stopPropagation();
+        switcherOpen = !switcherOpen;
+        if (switcherPopover) switcherPopover.hidden = !switcherOpen;
+        switcherChip?.setAttribute('aria-expanded', String(switcherOpen));
+        if (switcherOpen) {
+          positionSwitcher();
+          switcherPopover?.querySelector<HTMLButtonElement>('button')?.focus();
+        }
+      });
+      switcherHost.append(switcherPopover, switcherChip);
+      document.body.appendChild(switcherHost);
+    }
+    if (switcherChip && !switcherFeedbackTimer) {
+      switcherChip.textContent = 'Presets (' + switcherPresets.length + ')';
+    }
+    renderSwitcherMenu();
+    positionSwitcher();
+  }
+
+  lifetime.add(() => removeSwitcher());
+  lifetime.listen(document, 'keydown', event => {
+    if (switcherOpen && (event as KeyboardEvent).key === 'Escape') {
+      event.stopPropagation();
+      closeSwitcher(true);
+    }
+  }, true);
+  lifetime.listen(document, 'click', event => {
+    if (switcherOpen && switcherHost && !switcherHost.contains(event.target as Node | null)) {
+      closeSwitcher(false);
+    }
+  }, true);
+  lifetime.listen(window, 'resize', () => { if (switcherHost) positionSwitcher(); });
+
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
-    lifetime.timeout(triggerAutoApply, 1000);
+    lifetime.timeout(onStartupTick, 1000);
   } else {
-    lifetime.listen(window, 'DOMContentLoaded', () => lifetime.timeout(triggerAutoApply, 1000), { once: true });
+    lifetime.listen(window, 'DOMContentLoaded', () => {
+      lifetime.timeout(onStartupTick, 1000);
+    }, { once: true });
   }
 
   studio.registerModule({
@@ -438,6 +586,17 @@ function initDefaultProfile(): void {
                 </div>
               </div>
             </div>
+            <div class="sl-setting-row sl-profile-presets-transfer-row">
+              <div class="sl-setting-copy">
+                <span class="sl-setting-label">Transfer presets</span>
+                <p class="sl-setting-help">Back up or import saved presets as JSON (up to 20 presets).</p>
+              </div>
+              <div class="sl-setting-actions sl-profile-preset-actions">
+                <button type="button" class="sl-settings-button" id="sl-profile-preset-export">Export JSON</button>
+                <button type="button" class="sl-settings-button" id="sl-profile-preset-import">Import JSON</button>
+                <input type="file" id="sl-profile-preset-file" accept=".json,application/json" hidden>
+              </div>
+            </div>
         </div>
         <p class="sl-setting-help" id="sl-profile-status" role="status" aria-live="polite" aria-atomic="true"></p>
       </div>
@@ -456,6 +615,9 @@ function initDefaultProfile(): void {
       const presetApplyBtn = $<HTMLButtonElement>('#sl-profile-preset-apply', modalEl);
       const presetDefaultBtn = $<HTMLButtonElement>('#sl-profile-preset-default', modalEl);
       const presetDeleteBtn = $<HTMLButtonElement>('#sl-profile-preset-delete', modalEl);
+      const presetExportBtn = $<HTMLButtonElement>('#sl-profile-preset-export', modalEl);
+      const presetImportBtn = $<HTMLButtonElement>('#sl-profile-preset-import', modalEl);
+      const presetFileInput = $<HTMLInputElement>('#sl-profile-preset-file', modalEl);
       const status = $<HTMLElement>('#sl-profile-status', modalEl);
       const fields = $<HTMLElement>('[data-sl-controls-for="default-profile"]', modalEl);
       const styledSelect = slWindow.StudioLabSelect?.enhance(select);
@@ -494,7 +656,7 @@ function initDefaultProfile(): void {
       function setBusy(value: boolean, invoker?: HTMLElement | null): void {
         busy = value;
         fields?.setAttribute('aria-busy', String(value));
-        for (const control of [select, save, clear, syncButton, presetNameInput, presetSaveBtn, presetSelect, presetApplyBtn, presetDefaultBtn, presetDeleteBtn]) {
+        for (const control of [select, save, clear, syncButton, presetNameInput, presetSaveBtn, presetSelect, presetApplyBtn, presetDefaultBtn, presetDeleteBtn, presetExportBtn, presetImportBtn]) {
           if (!control) continue;
           // Keep the invoker focusable while busy; the shared guard prevents repeated activation.
           control.disabled = value && control !== invoker;
@@ -518,6 +680,8 @@ function initDefaultProfile(): void {
 
       function renderPresets(items: NamedProfile[]): void {
         savedPresets = items;
+        switcherPresets = items;
+        syncSwitcher();
         if (!presetListRow || !presetSelect || disposed) return;
         if (!items.length) {
           const returnFocus = presetListRow.contains(document.activeElement);
@@ -678,6 +842,69 @@ function initDefaultProfile(): void {
           if (!disposed) reloadPresets();
           return msg;
         }, 'Deleting preset…', presetDeleteBtn);
+      });
+      listen(presetExportBtn, 'click', () => {
+        void run(async () => {
+          const data = await readStorage([PROFILES_KEY]);
+          if (!isActive()) return 'Reload AI Studio to reconnect Studio.lab.';
+          const items = normalizeNamedProfiles(data[PROFILES_KEY]);
+          if (!items.length) return 'No saved presets to export yet.';
+          const payload = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), presets: items }, null, 2);
+          const blob = new Blob([payload], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'studiolab-presets.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          return 'Exported ' + items.length + ' preset' + (items.length === 1 ? '' : 's') + ' to JSON.';
+        }, 'Exporting presets…', presetExportBtn);
+      });
+      listen(presetImportBtn, 'click', () => {
+        if (!busy && !disposed) presetFileInput?.click();
+      });
+      listen(presetFileInput, 'change', () => {
+        const file = presetFileInput?.files?.[0];
+        if (!file) return;
+        void run(async () => {
+          try {
+            if (file.size > 512 * 1024) return 'Preset file is too large (max 512 KB).';
+            const parsed = JSON.parse(await file.text()) as { presets?: unknown } | unknown[];
+            const incomingRaw = Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? parsed.presets : null);
+            const incoming = normalizeNamedProfiles(incomingRaw);
+            if (!incoming.length) return 'No valid presets found in that JSON file.';
+            const data = await readStorage([PROFILES_KEY]);
+            if (!isActive()) return 'Reload AI Studio to reconnect Studio.lab.';
+            const merged = normalizeNamedProfiles(data[PROFILES_KEY]).slice();
+            let added = 0;
+            let updated = 0;
+            let skipped = 0;
+            for (const item of incoming) {
+              const idx = merged.findIndex(m => m.name.toLowerCase() === item.name.toLowerCase());
+              if (idx >= 0) {
+                merged[idx] = { ...item, id: merged[idx].id, updatedAt: Date.now() };
+                updated++;
+              } else if (merged.length < MAX_NAMED_PROFILES) {
+                merged.push({ ...item, id: 'preset_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6), updatedAt: Date.now() });
+                added++;
+              } else {
+                skipped++;
+              }
+            }
+            await writeStorage('set', { [PROFILES_KEY]: merged });
+            if (!isActive()) return 'Reload AI Studio to reconnect Studio.lab.';
+            switcherPresets = merged;
+            syncSwitcher();
+            reloadPresets();
+            return 'Imported presets: ' + added + ' added, ' + updated + ' updated' + (skipped ? ', ' + skipped + ' skipped (limit ' + MAX_NAMED_PROFILES + ')' : '') + '.';
+          } catch (_) {
+            return 'Could not read preset file. Make sure it is valid JSON.';
+          } finally {
+            if (presetFileInput) presetFileInput.value = '';
+          }
+        }, 'Importing presets…', presetImportBtn);
       });
       listen(window, '__sl_profile_updated', () => { updateStatsDisplay(); reloadSavedSelection(); });
 
