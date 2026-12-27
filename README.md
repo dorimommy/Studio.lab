@@ -52,7 +52,7 @@ Feature code runs locally, with no remotely loaded extension code or extension a
 
 The extension contacts GitHub for release checks. Optional Google sign-in and cloud features use the bundled Supabase backend. Preference sync sends only the allowlisted extension settings. Saving a cloud draft, publishing an item and using social features send the content or action you choose. The theme preview does not read or upload your chats.
 
-Account tokens stay in private extension-origin storage, outside the AI Studio page. The server derives ownership from the authenticated account and validates cloud requests. See [SECURITY.md](SECURITY.md) for security boundaries and vulnerability reporting.
+Account tokens stay in private extension-origin storage, outside the AI Studio page. The server derives ownership from the authenticated account and validates cloud requests. See [SECURITY.md](.github/SECURITY.md) for security boundaries and vulnerability reporting.
 
 ## Support
 

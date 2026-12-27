@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Please redact emails, API keys, cookies, tokens, Drive IDs, and private conversation text before submitting.
-        For security vulnerabilities, use [SECURITY.md](../blob/stable-branch/SECURITY.md) instead.
+        For security vulnerabilities, use [SECURITY.md](https://github.com/dorimommy/Studio.lab/blob/stable-branch/.github/SECURITY.md) instead.
   - type: input
     id: version
     attributes:

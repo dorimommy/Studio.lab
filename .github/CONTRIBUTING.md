@@ -6,7 +6,7 @@ Thanks for taking the time to contribute to Studio.lab.
 
 - Check existing [Issues](https://github.com/dorimommy/Studio.lab/issues) and [Discussions](https://github.com/dorimommy/Studio.lab/discussions) to avoid duplicates.
 - For account, backend, authentication, or CSP security vulnerabilities, follow [SECURITY.md](SECURITY.md) instead of filing a public issue.
-- Read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and review the [Studio.lab License](LICENSE) before submitting code.
+- Read [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and review the [Studio.lab License](../LICENSE) before submitting code.
 
 ## Local development
 

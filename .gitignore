@@ -5,6 +5,10 @@
 !/.github/
 !/.github/FUNDING.yml
 !/.github/CODEOWNERS
+!/.github/CODE_OF_CONDUCT.md
+!/.github/CONTRIBUTING.md
+!/.github/SECURITY.md
+!/.github/SUPPORT.md
 !/.github/PULL_REQUEST_TEMPLATE.md
 !/.github/ISSUE_TEMPLATE/
 !/.github/ISSUE_TEMPLATE/bug_report.yml
@@ -13,11 +17,7 @@
 !/.github/ISSUE_TEMPLATE/config.yml
 !/README.md
 !/CHANGELOG.md
-!/CONTRIBUTING.md
-!/SUPPORT.md
 !/CITATION.cff
-!/SECURITY.md
-!/CODE_OF_CONDUCT.md
 !/LICENSE
 !/AUTHORS
 !/manifest.json
