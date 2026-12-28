@@ -3,7 +3,7 @@ import { appendIdentityBadges, safeErrorMessage as safeMessage, sendAccountComma
 const embedded = window.self !== window.top;
   document.documentElement.classList.toggle('embedded', embedded);
   const $ = (id: string): any => document.getElementById(id);
-  const { $$, el } = window.StudioLabCore;
+  const { $$, el, downloadJson } = window.StudioLabCore;
   const nodes: Record<string, any> = Object.fromEntries([
     'main', 'account-live', 'sessions-section', 'sync-heading',
     'message', 'error', 'retry', 'account-badge', 'account-heading', 'identity-description',
@@ -562,15 +562,7 @@ const embedded = window.self !== window.top;
   nodes.export.addEventListener('click', async () => {
     const response = await perform('export');
     if (!response?.settings) return;
-    const output = new Blob([JSON.stringify({ schemaVersion: 1, settings: response.settings }, null, 2) + '\n'], { type: 'application/json' });
-    const url = URL.createObjectURL(output);
-    const link = el('<a></a>');
-    link.href = url;
-    link.download = 'studio-lab-settings.json';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson({ schemaVersion: 1, settings: response.settings }, 'studio-lab-settings.json', true);
     notice = 'Local settings exported. The file contains only syncable preferences.';
     render();
   });

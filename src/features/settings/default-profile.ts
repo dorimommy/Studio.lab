@@ -59,7 +59,7 @@ function initDefaultProfile(): void {
   if (!slWindow.StudioLab || typeof slWindow.StudioLab.registerModule !== 'function') return;
 
   const studio = slWindow.StudioLab;
-  const { $, scope, store } = slWindow.StudioLabCore!;
+  const { $, scope, store, downloadJson } = slWindow.StudioLabCore!;
 
   const STORAGE_KEY = 'sl_defaultProfile';
   const PROFILES_KEY = 'sl_savedProfiles';
@@ -849,16 +849,7 @@ function initDefaultProfile(): void {
           if (!isActive()) return 'Reload AI Studio to reconnect Studio.lab.';
           const items = normalizeNamedProfiles(data[PROFILES_KEY]);
           if (!items.length) return 'No saved presets to export yet.';
-          const payload = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), presets: items }, null, 2);
-          const blob = new Blob([payload], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'studiolab-presets.json';
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          downloadJson({ version: 1, exportedAt: new Date().toISOString(), presets: items }, 'studiolab-presets.json');
           return 'Exported ' + items.length + ' preset' + (items.length === 1 ? '' : 's') + ' to JSON.';
         }, 'Exporting presets…', presetExportBtn);
       });

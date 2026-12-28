@@ -1344,7 +1344,8 @@ function initProgressiveChatRender(): void {
       bootstrapScope.add(() => {
         const current = Object.getOwnPropertyDescriptor(window, 'default_MakerSuite');
         if (current?.get !== getter || current.set !== setter) return;
-        const expiredHeightWatch = descriptor?.get && win.__slInitialChatRender?.status === 'unsupported';
+        const expiredHeightWatch = descriptor?.get &&
+          (win.__slInitialChatRender?.status === 'unsupported' || win.__slInitialChatRender?.status === 'native');
         if (descriptor && !expiredHeightWatch) Object.defineProperty(window, 'default_MakerSuite', descriptor);
         else if (assigned) {
           Object.defineProperty(window, 'default_MakerSuite', {

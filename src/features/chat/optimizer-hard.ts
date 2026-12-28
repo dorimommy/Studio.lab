@@ -205,7 +205,8 @@
     if (!style) {
       style = el('<style id="sl-fast-render-style"></style>');
       style.textContent = `
-        ms-chat-turn {
+        .chat-turn-exchange:nth-last-of-type(n + 8):not(:focus-within),
+        ms-chat-turn:not(:nth-last-of-type(-n + 20)):not(:focus-within) {
           content-visibility: auto;
           contain-intrinsic-size: auto 500px;
         }

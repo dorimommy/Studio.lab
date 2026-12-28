@@ -1,5 +1,6 @@
 // Restyle native AI Studio controls while retaining Angular ownership.
 import { parseGaisRoute } from '../../shared/gais-route.ts';
+import { createTocController } from './mwc-toc.ts';
 
 (function () {
   'use strict';
@@ -9,7 +10,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   // window.StudioLabCore (packages/core) is bundled before this module.
   // `el` is intentionally not destructured: this file already binds `el`
   // locally (updateStyles, dispatchPointerClick, cleanup callbacks).
-  const { $, $$, waitFor, observe, scope, escapeHtml } = window.StudioLabCore;
+  const { $, $$, waitFor, observe, scope, escapeHtml, downloadBlob } = window.StudioLabCore;
 
   interface NativeOp { signal: AbortSignal; route: string; }
   interface FeaturedModel { id: string; name: string; }
@@ -193,16 +194,55 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     return def ? def.aliases : (normalized ? [normalized] : []);
   }
 
-  function hasFullRunSettingsTools(): boolean {
-    const roots = $$('ms-run-settings, ms-prompt-run-settings') as Element[];
-    if (!roots.length) return false;
-    const matched = TOOL_DEFINITIONS.filter(tool => !!findToolControlInRoots(roots, tool.id, 'run-settings'));
-    return matched.length >= 3;
+  interface ToolsSnapshot {
+    controls: Map<string, NativeToolControl>;
+    hasFullRunSettings: boolean;
+    nativeChipText: string;
+    route: string;
   }
 
-  function isToolAvailable(toolName: string): boolean {
-    if (getToolControl(toolName)) return true;
-    return !hasFullRunSettingsTools();
+  function snapshotToolsState(): ToolsSnapshot {
+    const runSettingsRoots = $$('ms-run-settings, ms-prompt-run-settings') as Element[];
+    const popupRoots = $$(
+      'ms-prompt-box-tools, .prompt-box-tools, xap-inline-dialog, .cdk-overlay-container .cdk-overlay-pane'
+    ) as Element[];
+    const controls = new Map<string, NativeToolControl>();
+    let runSettingsMatched = 0;
+    for (const tool of TOOL_DEFINITIONS) {
+      const fromRs = runSettingsRoots.length ? findToolControlInRoots(runSettingsRoots, tool.id, 'run-settings') : null;
+      if (fromRs) {
+        controls.set(tool.id, fromRs);
+        runSettingsMatched++;
+      } else if (popupRoots.length) {
+        const fromPopup = findToolControlInRoots(popupRoots, tool.id, 'tools-popup');
+        if (fromPopup) controls.set(tool.id, fromPopup);
+      }
+    }
+    const nativeChipText = ($$('.enabled-tool-container .enabled-tool, ms-horizontal-scroll .enabled-tool') as Element[])
+      .map(chip => (chip.textContent || '').toLowerCase())
+      .join('\n');
+    return { controls, hasFullRunSettings: runSettingsMatched >= 3, nativeChipText, route: currentRouteKey() };
+  }
+
+  function readControlFlags(control: NativeToolControl): { active: boolean; disabled: boolean } {
+    const active = control.toggle.classList.contains('mat-mdc-slide-toggle-checked') ||
+      !!control.button?.classList.contains('mdc-switch--selected') ||
+      control.button?.getAttribute('aria-checked') === 'true' ||
+      control.toggle.getAttribute('aria-checked') === 'true' ||
+      !!control.input?.checked;
+    const disabled = !!(control.button?.disabled || control.input?.disabled ||
+      control.button?.getAttribute('aria-disabled') === 'true' ||
+      control.toggle.getAttribute('aria-disabled') === 'true' ||
+      control.toggle.classList.contains('mat-mdc-slide-toggle-disabled') ||
+      control.button?.classList.contains('mdc-switch--disabled'));
+    return { active, disabled };
+  }
+
+  function isToolAvailable(toolName: string, snap?: ToolsSnapshot): boolean {
+    const key = normalizeToolLabel(toolName);
+    const state = snap || snapshotToolsState();
+    if (state.controls.has(key)) return true;
+    return !state.hasFullRunSettings;
   }
 
   function getNativeToolsMenuTrigger(): HTMLElement | null {
@@ -314,44 +354,35 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     return findToolControlInRoots(popupRoots, name, 'tools-popup');
   }
 
-  function isToolActive(toolName: string) {
+  function isToolActive(toolName: string, snap?: ToolsSnapshot) {
     const key = normalizeToolLabel(toolName);
-    const control = getToolControl(toolName);
+    const control = snap ? (snap.controls.get(key) || null) : getToolControl(toolName);
     if (control) {
-      const active = control.toggle.classList.contains('mat-mdc-slide-toggle-checked') ||
-        !!control.button?.classList.contains('mdc-switch--selected') ||
-        control.button?.getAttribute('aria-checked') === 'true' ||
-        control.toggle.getAttribute('aria-checked') === 'true' ||
-        !!control.input?.checked;
-      const disabled = !!(control.button?.disabled || control.input?.disabled ||
-        control.button?.getAttribute('aria-disabled') === 'true' ||
-        control.toggle.getAttribute('aria-disabled') === 'true' ||
-        control.toggle.classList.contains('mat-mdc-slide-toggle-disabled') ||
-        control.button?.classList.contains('mdc-switch--disabled'));
-      observedToolStates.set(key, { active, disabled, route: currentRouteKey() });
+      const { active, disabled } = readControlFlags(control);
+      observedToolStates.set(key, { active, disabled, route: snap ? snap.route : currentRouteKey() });
       return active;
     }
-    const chipActive = ($$('.enabled-tool-container .enabled-tool, ms-horizontal-scroll .enabled-tool') as Element[])
-      .some(chip => (chip.textContent || '').toLowerCase().includes(key));
+    const chipActive = snap
+      ? snap.nativeChipText.includes(key)
+      : ($$('.enabled-tool-container .enabled-tool, ms-horizontal-scroll .enabled-tool') as Element[])
+        .some(chip => (chip.textContent || '').toLowerCase().includes(key));
     if (chipActive) return true;
-    if (hasFullRunSettingsTools()) return false;
+    const fullRs = snap ? snap.hasFullRunSettings : snapshotToolsState().hasFullRunSettings;
+    if (fullRs) return false;
     const cached = observedToolStates.get(key);
-    return cached?.route === currentRouteKey() ? cached.active : false;
+    return cached?.route === (snap ? snap.route : currentRouteKey()) ? cached.active : false;
   }
 
-  function isToolDisabled(toolName: string) {
+  function isToolDisabled(toolName: string, snap?: ToolsSnapshot) {
     const key = normalizeToolLabel(toolName);
-    const control = getToolControl(toolName);
+    const control = snap ? (snap.controls.get(key) || null) : getToolControl(toolName);
     if (!control) {
-      if (hasFullRunSettingsTools()) return true;
+      const fullRs = snap ? snap.hasFullRunSettings : snapshotToolsState().hasFullRunSettings;
+      if (fullRs) return true;
       const cached = observedToolStates.get(key);
-      return cached?.route === currentRouteKey() ? cached.disabled : false;
+      return cached?.route === (snap ? snap.route : currentRouteKey()) ? cached.disabled : false;
     }
-    return !!(control.button?.disabled || control.input?.disabled ||
-      control.button?.getAttribute('aria-disabled') === 'true' ||
-      control.toggle.getAttribute('aria-disabled') === 'true' ||
-      control.toggle.classList.contains('mat-mdc-slide-toggle-disabled') ||
-      control.button?.classList.contains('mdc-switch--disabled'));
+    return readControlFlags(control).disabled;
   }
 
   function adjustSubmenuPosition(submenu: HTMLElement | null) {
@@ -466,17 +497,16 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     tItem.dataset.slTool = tool.id;
     const tWrap = document.createElement('span');
     tWrap.className = 'mat-mdc-menu-item-text';
-    tWrap.style.cssText = 'display:flex; align-items:center; width:100%; min-width:0; justify-content:space-between; gap:var(--sl-space-3);';
 
     const tLeft = document.createElement('div');
-    tLeft.style.cssText = 'display:flex; align-items:center; gap:var(--sl-space-2); flex:1 1 auto; min-width:0; overflow:hidden;';
+    tLeft.className = 'sl-tool-left';
 
     const tIcon = document.createElement('span');
     tIcon.className = 'material-symbols-outlined notranslate';
-    tIcon.style.cssText = 'font-size:var(--sl-icon-compact); flex:0 0 auto; margin-right:0;';
     tIcon.textContent = tool.icon;
 
     const tLabel = document.createElement('span');
+    tLabel.className = 'sl-tool-label';
     tLabel.textContent = t(
       tool.id === 'grounding with google search' ? 'mwc_tool_google_search'
         : tool.id === 'code execution' ? 'mwc_tool_code_exec'
@@ -486,7 +516,6 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
                 : 'mwc_tool_url_context',
       tool.label
     );
-    tLabel.style.cssText = 'flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
 
     tLeft.appendChild(tIcon);
     tLeft.appendChild(tLabel);
@@ -494,7 +523,6 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const tActive = isToolActive(tool.id);
     const tCheck = document.createElement('span');
     tCheck.className = 'material-symbols-outlined notranslate sl-tool-check';
-    tCheck.style.cssText = 'font-size:var(--sl-icon-compact); color:var(--sl-mwc-accent, var(--sl-chat-accent)); flex:0 0 auto; margin-left:auto; margin-right:0;';
     tCheck.style.opacity = tActive ? '1' : '0';
     tCheck.textContent = 'check';
 
@@ -523,7 +551,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       if (existing) existing.remove();
       return;
     }
-    const active = TOOL_DEFINITIONS.filter(tool => isToolActive(tool.id));
+    const snap = snapshotToolsState();
+    const active = TOOL_DEFINITIONS.filter(tool => isToolActive(tool.id, snap));
     if (!active.length) {
       if (existing) existing.remove();
       return;
@@ -583,9 +612,10 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   }
 
   function syncToolsSubmenu(submenu: Element) {
+    const snap = snapshotToolsState();
     (submenu.querySelectorAll('.sl-tools-menu-item') as NodeListOf<HTMLButtonElement>).forEach(item => {
       const name = item.dataset.slTool || '';
-      const available = isToolAvailable(name);
+      const available = isToolAvailable(name, snap);
       item.hidden = !available;
       item.style.display = available ? '' : 'none';
       if (!available) {
@@ -598,8 +628,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         if (check) check.style.opacity = '0';
         return;
       }
-      const active = isToolActive(name);
-      const disabled = isToolDisabled(name);
+      const active = isToolActive(name, snap);
+      const disabled = isToolDisabled(name, snap);
       item.setAttribute('aria-pressed', String(active));
       item.setAttribute('aria-checked', String(active));
       item.disabled = disabled;
@@ -694,20 +724,18 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         const otherBtn = document.createElement('button');
         otherBtn.className = 'mat-mdc-menu-item mat-mdc-focus-indicator';
         const otherWrap = document.createElement('span');
-        otherWrap.className = 'mat-mdc-menu-item-text';
-        otherWrap.style.cssText = 'display:flex; align-items:center; width:100%;';
+        otherWrap.className = 'mat-mdc-menu-item-text sl-hover-trigger-wrap';
 
         const otherIcon = document.createElement('span');
         otherIcon.className = 'start-icon material-symbols-outlined notranslate';
         otherIcon.textContent = 'more_horiz';
 
         const otherLabel = document.createElement('span');
-        otherLabel.style.flex = '1';
+        otherLabel.className = 'sl-hover-trigger-label';
         otherLabel.textContent = t('mwc_other_uploads', 'Other uploads');
 
         const otherChevron = document.createElement('span');
-        otherChevron.className = 'material-symbols-outlined';
-        otherChevron.style.cssText = 'font-size:var(--sl-icon-compact); opacity:0.7;';
+        otherChevron.className = 'material-symbols-outlined sl-hover-trigger-chevron';
         otherChevron.textContent = 'chevron_right';
 
         otherWrap.appendChild(otherIcon);
@@ -778,20 +806,18 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
         const toolsBtn = document.createElement('button');
         toolsBtn.className = 'mat-mdc-menu-item mat-mdc-focus-indicator';
         const toolsWrap = document.createElement('span');
-        toolsWrap.className = 'mat-mdc-menu-item-text';
-        toolsWrap.style.cssText = 'display:flex; align-items:center; width:100%;';
+        toolsWrap.className = 'mat-mdc-menu-item-text sl-hover-trigger-wrap';
 
         const toolsIcon = document.createElement('span');
         toolsIcon.className = 'start-icon material-symbols-outlined notranslate';
         toolsIcon.textContent = 'widgets';
 
         const toolsLabel = document.createElement('span');
-        toolsLabel.style.flex = '1';
+        toolsLabel.className = 'sl-hover-trigger-label';
         toolsLabel.textContent = t('mwc_tools', 'Tools');
 
         const toolsChevron = document.createElement('span');
-        toolsChevron.className = 'material-symbols-outlined';
-        toolsChevron.style.cssText = 'font-size:var(--sl-icon-compact); opacity:0.7;';
+        toolsChevron.className = 'material-symbols-outlined sl-hover-trigger-chevron';
         toolsChevron.textContent = 'chevron_right';
 
         toolsWrap.appendChild(toolsIcon);
@@ -956,16 +982,13 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       btn.setAttribute('mat-menu-item', '');
       btn.className = 'mat-mdc-menu-item mat-focus-indicator sl-injected-header-item';
       btn.setAttribute('role', 'menuitem');
-      btn.style.cssText = 'height: var(--sl-chat-control-size); min-height: var(--sl-chat-control-size); padding: var(--sl-space-1-5) var(--sl-space-2); font-size: var(--sl-text-body);';
 
       const textSpan = document.createElement('span');
       textSpan.className = 'mat-mdc-menu-item-text';
-      textSpan.style.cssText = 'display: flex; align-items: center; font-size: var(--sl-text-body);';
 
       const iconSpan = document.createElement('span');
       iconSpan.className = 'material-symbols-outlined notranslate';
       iconSpan.textContent = item.icon;
-      iconSpan.style.cssText = 'font-size: var(--sl-icon-compact); width: var(--sl-icon-compact); height: var(--sl-icon-compact); margin-right: var(--sl-space-2); display: inline-flex; align-items: center; justify-content: center;';
 
       const labelSpan = document.createElement('span');
       labelSpan.textContent = item.label;
@@ -1964,10 +1987,11 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       item.setAttribute('role', 'menuitem');
 
       const leftWrap = document.createElement('div');
-      leftWrap.style.cssText = 'display: flex; align-items: center; gap: 10px; width: 100%;';
+      leftWrap.className = 'sl-trash-dropdown-wrap';
 
       const iconSpan = document.createElement('span');
-      iconSpan.style.cssText = `display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; color: ${action.color}; flex-shrink: 0;`;
+      iconSpan.className = 'sl-trash-dropdown-icon';
+      iconSpan.style.color = action.color;
       iconSpan.innerHTML = action.svg;
       iconSpan.setAttribute('aria-hidden', 'true');
 
@@ -2208,7 +2232,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
 
     if (maxLabel) {
       const maxSpan = document.createElement('span');
-      maxSpan.style.cssText = 'font-size: var(--sl-chat-token-limit-size); font-weight: 400; color: var(--sl-chat-token-limit-text); margin-left: var(--sl-space-1);';
+      maxSpan.className = 'sl-tokens-hero-max';
       maxSpan.textContent = maxLabel;
       usageVal.appendChild(maxSpan);
     }
@@ -2462,362 +2486,13 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   }
 
 
-  let lastTocButtonCount = 0;
-  let lastActiveTocIndex = -1;
-  let tocScroller: Element | null = null;
-  let tocScrollHandler: EventListener | null = null;
-  let tocResizeHandler: EventListener | null = null;
-  let tocScrollFrame: number | null = null;
-  let tocResizeFrame: number | null = null;
-  let lastTocNativeButtons: HTMLElement[] = [];
-  let lastTocTitles = '';
-  let pendingTurnJump: { controlsId: string; nativeButton: HTMLElement; wasDeferred: boolean; route: string } | null = null;
-  let pendingTurnJumpFrame: number | null = null;
-  const bufferedTurnSelector = 'ms-chat-turn[data-sl-buffered-turn]';
-
-  function isBufferedTurnHidden(element: Element | null) {
-    return !!element?.closest(bufferedTurnSelector);
-  }
-
-  function detachTocScrollListener() {
-    if (tocScroller && tocScrollHandler) tocScroller.removeEventListener('scroll', tocScrollHandler);
-    if (tocScrollFrame !== null) cancelAnimationFrame(tocScrollFrame);
-    tocScroller = null;
-    tocScrollHandler = null;
-    tocScrollFrame = null;
-  }
-
-  function detachTurnNavigatorListeners() {
-    cancelPendingTurnJump();
-    detachTocScrollListener();
-    if (tocResizeHandler) window.removeEventListener('resize', tocResizeHandler);
-    if (tocResizeFrame !== null) cancelAnimationFrame(tocResizeFrame);
-    tocResizeHandler = null;
-    tocResizeFrame = null;
-  }
-
-  function shouldShowTurnNavigator() {
-    if (!isEnabled()) return false;
-    if (window.innerWidth <= 768) return false;
-    return isChatPromptActive();
-  }
-
-  function cleanTurnTitle(raw: string | null, index: number) {
-    if (!raw) return `Prompt ${index + 1}`;
-    let clean = raw
-      .replace(/^[#\s*>-]+/gm, '')
-      .replace(/\r?\n+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return clean || `Prompt ${index + 1}`;
-  }
-
-  function jumpToTurn(controlsId: string | null, nBtn: HTMLElement) {
-    cancelPendingTurnJump();
-    let target = controlsId ? document.getElementById(controlsId) : null;
-    const wasDeferred = !target || isBufferedTurnHidden(target);
-
-    // The buffer retains native hosts; reveal them before Angular scrolls to one.
-    if (window.StudioLab && typeof window.StudioLab.restoreDetached === 'function') {
-      window.StudioLab.restoreDetached();
-    }
-    window.dispatchEvent(new CustomEvent('__sl_restoreAllTurns'));
-    target = controlsId ? document.getElementById(controlsId) : null;
-
-    if (!controlsId) return;
-    if (!target || isBufferedTurnHidden(target)) {
-      pendingTurnJump = { controlsId, nativeButton: nBtn, wasDeferred, route: currentRouteKey() + window.location.search };
-      window.addEventListener('__sl_chatRenderCommitted', schedulePendingTurnJump);
-      window.addEventListener('popstate', cancelPendingTurnJump);
-      return;
-    }
-    finishTurnJump(controlsId, nBtn, wasDeferred);
-  }
-
-  function cancelPendingTurnJump() {
-    pendingTurnJump = null;
-    if (pendingTurnJumpFrame !== null) cancelAnimationFrame(pendingTurnJumpFrame);
-    pendingTurnJumpFrame = null;
-    window.removeEventListener('__sl_chatRenderCommitted', schedulePendingTurnJump);
-    window.removeEventListener('popstate', cancelPendingTurnJump);
-  }
-
-  function schedulePendingTurnJump() {
-    if (!pendingTurnJump || pendingTurnJumpFrame !== null) return;
-    pendingTurnJumpFrame = requestAnimationFrame(() => {
-      pendingTurnJumpFrame = null;
-      resumePendingTurnJump();
-    });
-  }
-
-  function resumePendingTurnJump() {
-    const pending = pendingTurnJump;
-    if (!pending) return;
-    if (!isEnabled() || pending.route !== currentRouteKey() + window.location.search) {
-      cancelPendingTurnJump();
-      return;
-    }
-    const target = document.getElementById(pending.controlsId);
-    if (!target || isBufferedTurnHidden(target)) return;
-    cancelPendingTurnJump();
-    finishTurnJump(pending.controlsId, pending.nativeButton, pending.wasDeferred);
-  }
-
-  function finishTurnJump(controlsId: string, nBtn: HTMLElement | null, wasDeferred: boolean) {
-    const nativeButton = nBtn?.isConnected && nBtn.getAttribute('aria-controls') === controlsId ? nBtn
-      : ($$('ms-items-scrollbar .items-scrollbar-item button') as HTMLElement[])
-        .find(button => button.getAttribute('aria-controls') === controlsId);
-    // The native button updates Angular's active-turn state after its target exists.
-    if (nativeButton) {
-      try { nativeButton.click(); } catch (e) { }
-    }
-    const target = document.getElementById(controlsId);
-    if (!target || isBufferedTurnHidden(target)) return;
-
-    const scroller = $('ms-autoscroll-container');
-    if (!scroller) return;
-
-    const scrollerRect = scroller.getBoundingClientRect();
-    const targetRect = target.getBoundingClientRect();
-
-    const isAlreadyVisible = targetRect.bottom > scrollerRect.top + 60 && targetRect.top < scrollerRect.bottom - 60;
-
-    if (isAlreadyVisible) {
-      // Keep the viewport steady when any part of the target is already visible.
-      target.classList.add('sl-turn-highlight');
-      setTimeout(() => target.classList.remove('sl-turn-highlight'), 2000);
-      return;
-    }
-
-    const scrollBehavior = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth';
-    target.scrollIntoView({ behavior: scrollBehavior, block: wasDeferred ? 'start' : 'nearest' });
-    target.classList.add('sl-turn-highlight');
-    setTimeout(() => target.classList.remove('sl-turn-highlight'), 2000);
-  }
-
-  function getActiveTurnIndex(nativeBtns: HTMLElement[], scroller: Element | null) {
-    if (!nativeBtns.length) return 0;
-    if (!scroller) return 0;
-
-    const distFromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-    if (distFromBottom < 80) {
-      return nativeBtns.length - 1;
-    }
-
-    const targetScroll = scroller.scrollTop + 140;
-
-    let activeIdx = -1;
-    for (let i = 0; i < nativeBtns.length; i++) {
-      const cid = nativeBtns[i].getAttribute('aria-controls');
-      const el = cid ? document.getElementById(cid) : null;
-      if (!el || isBufferedTurnHidden(el)) continue;
-      if (activeIdx === -1) activeIdx = i;
-      if (el.offsetTop <= targetScroll) {
-        activeIdx = i;
-      } else {
-        break;
-      }
-    }
-    return Math.max(0, activeIdx);
-  }
-
-  function updateTurnNavigator() {
-    const tocEl = $('.sl-chatgpt-toc');
-
-    if (!isEnabled()) return;
-    if (!tocResizeHandler) {
-      tocResizeHandler = () => {
-        if (!isEnabled() || tocResizeFrame !== null) return;
-        tocResizeFrame = requestAnimationFrame(() => {
-          tocResizeFrame = null;
-          if (isEnabled()) updateTurnNavigator();
-        });
-      };
-      window.addEventListener('resize', tocResizeHandler);
-    }
-
-    if (!shouldShowTurnNavigator()) {
-      detachTocScrollListener();
-      if (tocEl) tocEl.style.display = 'none';
-      return;
-    }
-
-    const chatSession = $('ms-chat-session');
-    if (!chatSession) {
-      detachTocScrollListener();
-      if (tocEl) tocEl.remove();
-      lastTocButtonCount = 0;
-      lastActiveTocIndex = -1;
-      return;
-    }
-
-    const nativeBtns = $$('ms-items-scrollbar .items-scrollbar-item button') as HTMLElement[];
-    if (nativeBtns.length <= 1) {
-      detachTocScrollListener();
-      if (tocEl) tocEl.remove();
-      lastTocButtonCount = 0;
-      lastActiveTocIndex = -1;
-      return;
-    }
-
-    const scroller = $('ms-autoscroll-container');
-
-    let existingToc = $('.sl-chatgpt-toc');
-    const titles = nativeBtns.map((button: HTMLElement) => button.getAttribute('aria-label') || '').join('\n');
-    const needsRebuild = !existingToc || existingToc.parentElement !== chatSession ||
-      nativeBtns.length !== lastTocButtonCount || titles !== lastTocTitles ||
-      nativeBtns.some((button: HTMLElement, index: number) => button !== lastTocNativeButtons[index]);
-
-    if (needsRebuild) {
-      if (existingToc) existingToc.remove();
-      lastTocButtonCount = nativeBtns.length;
-      lastTocNativeButtons = nativeBtns;
-      lastTocTitles = titles;
-      lastActiveTocIndex = -1;
-
-      const toc = document.createElement('div');
-      toc.className = 'sl-chatgpt-toc';
-
-      const wrapper = document.createElement('div');
-      wrapper.className = 'sl-toc-wrapper';
-
-      const dashesContainer = document.createElement('div');
-      dashesContainer.className = 'sl-toc-dashes-container';
-
-      const VISIBLE_DASHES = 9;
-      const visibleCount = Math.min(nativeBtns.length, VISIBLE_DASHES);
-      dashesContainer.style.height = `${visibleCount * 3 + (visibleCount - 1) * 5}px`;
-
-      const dashesList = document.createElement('div');
-      dashesList.className = 'sl-toc-dashes-list';
-
-      const popover = document.createElement('div');
-      popover.className = 'sl-toc-popover';
-
-      const popoverList = document.createElement('ul');
-      popoverList.className = 'sl-toc-popover-list';
-
-      nativeBtns.forEach((nBtn, idx) => {
-        const cleanTitle = cleanTurnTitle(nBtn.getAttribute('aria-label'), idx);
-        const controlsId = nBtn.getAttribute('aria-controls');
-
-        const dash = document.createElement('button');
-        dash.type = 'button';
-        dash.className = 'sl-toc-dash';
-        dash.setAttribute('aria-label', cleanTitle);
-        dash.dataset.index = idx.toString();
-        dash.onclick = (e) => {
-          e.stopPropagation();
-          jumpToTurn(controlsId, nBtn);
-        };
-        dashesList.appendChild(dash);
-
-        const li = document.createElement('li');
-        const pBtn = document.createElement('button');
-        pBtn.type = 'button';
-        pBtn.className = 'sl-toc-item';
-        pBtn.dataset.index = idx.toString();
-
-        const txtSpan = document.createElement('span');
-        txtSpan.className = 'sl-toc-item-text';
-        txtSpan.textContent = cleanTitle;
-
-        pBtn.appendChild(txtSpan);
-        pBtn.onclick = (e) => {
-          e.stopPropagation();
-          jumpToTurn(controlsId, nBtn);
-        };
-        li.appendChild(pBtn);
-        popoverList.appendChild(li);
-      });
-
-      dashesContainer.appendChild(dashesList);
-      popover.appendChild(popoverList);
-      wrapper.appendChild(dashesContainer);
-      wrapper.appendChild(popover);
-      toc.appendChild(wrapper);
-
-      let hoverTimeout: ReturnType<typeof setTimeout> | null = null;
-      toc.addEventListener('mouseenter', () => {
-        if (hoverTimeout) clearTimeout(hoverTimeout);
-        toc.classList.add('sl-hovered');
-        const activeItem = popover.querySelector('.sl-toc-item.active');
-        if (activeItem) {
-          const scrollBehavior = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth';
-          activeItem.scrollIntoView({ block: 'nearest', behavior: scrollBehavior });
-        }
-      });
-
-      toc.addEventListener('mouseleave', () => {
-        hoverTimeout = setTimeout(() => {
-          toc.classList.remove('sl-hovered');
-        }, 120);
-      });
-
-      chatSession.appendChild(toc);
-      existingToc = toc;
-    }
-
-    existingToc.style.display = '';
-
-    syncTocActiveState();
-
-    // Throttle scroll updates to animation frames to avoid navigator jitter.
-    let lastTocScrollCheck = 0;
-    if (scroller !== tocScroller) {
-      detachTocScrollListener();
-      tocScroller = scroller;
-    }
-    if (!tocScrollHandler && scroller) {
-      tocScrollHandler = () => {
-        if (!isEnabled()) return;
-        const now = Date.now();
-        if (now - lastTocScrollCheck < 80) return;
-        lastTocScrollCheck = now;
-        if (tocScrollFrame !== null) return;
-        tocScrollFrame = requestAnimationFrame(() => {
-          tocScrollFrame = null;
-          if (isEnabled()) syncTocActiveState();
-        });
-      };
-      scroller.addEventListener('scroll', tocScrollHandler, { passive: true });
-    }
-  }
-
-  function syncTocActiveState() {
-    const existingToc = $('.sl-chatgpt-toc');
-    if (!existingToc || existingToc.style.display === 'none') return;
-
-    const nativeBtns = $$('ms-items-scrollbar .items-scrollbar-item button');
-    if (!nativeBtns.length) return;
-
-    const scroller = $('ms-autoscroll-container');
-    const activeIndex = getActiveTurnIndex(nativeBtns, scroller);
-
-    if (activeIndex !== lastActiveTocIndex) {
-      lastActiveTocIndex = activeIndex;
-      const dashes = existingToc.querySelectorAll('.sl-toc-dash') as NodeListOf<Element>;
-      const items = existingToc.querySelectorAll('.sl-toc-item') as NodeListOf<Element>;
-      const dashesList = existingToc.querySelector('.sl-toc-dashes-list') as HTMLElement | null;
-
-      dashes.forEach((dash: Element, idx: number) => {
-        if (idx === activeIndex) dash.classList.add('active');
-        else dash.classList.remove('active');
-      });
-
-      items.forEach((it: Element, idx: number) => {
-        if (idx === activeIndex) it.classList.add('active');
-        else it.classList.remove('active');
-      });
-
-      if (dashesList && nativeBtns.length > 9) {
-        const DASH_STRIDE = 8; // 3px + 5px
-        const maxOffset = (nativeBtns.length - 9) * DASH_STRIDE;
-        const targetOffset = Math.max(0, Math.min(maxOffset, (activeIndex - 4) * DASH_STRIDE));
-        dashesList.style.transform = `translateY(-${targetOffset}px)`;
-      }
-    }
-  }
+  const tocController = createTocController({
+    isEnabled,
+    isChatPromptActive,
+    currentRouteKey,
+    $,
+    $$,
+  });
 
 
   let pendingMediaMenu: { trigger: Element; chunk: Element; at: number; existingPanels: Set<Element> } | null = null;
@@ -2845,9 +2520,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     } else {
       blob = new Blob([data], { type: mimeType || 'application/octet-stream' });
     }
-    const blobUrl = URL.createObjectURL(blob);
-    downloadUrl(blobUrl, filename);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    downloadBlob(blob, filename || 'download');
   }
 
   function trackMediaMenu(target: Element) {
@@ -3096,7 +2769,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     modifyHeaderMenu();
     reorganizeHeader();
     updateSidebarTokens();
-    updateTurnNavigator();
+    tocController.update();
     syncTurnTimestampsAndStatus();
     syncActiveToolsChips();
     checkOpenMediaMenu();
@@ -3108,7 +2781,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     cancelNativeOperations();
     cachedThinking = null;
     detachGlobalHandlers();
-    detachTurnNavigatorListeners();
+    tocController.reset();
     closeCustomDropdowns();
     pendingMediaMenu = null;
     if (domUpdateTimeout !== null) clearTimeout(domUpdateTimeout);
@@ -3164,8 +2837,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     tokenTooltips.forEach(t => {
       getOverlayBackdrop(t)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     });
-    const toc = $('.sl-chatgpt-toc');
-    if (toc) toc.remove();
+    tocController.reset();
     ($$('.sl-card-delete-btn, .sl-user-copy-btn, .sl-model-copy-btn, .sl-turn-status-badge, .sl-model-edited-badge, .sl-media-download-item') as Element[]).forEach(el => el.remove());
     if (overlayObserver) {
       (overlayObserver as () => void)();
@@ -3175,10 +2847,6 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       (mainObserver as () => void)();
       mainObserver = null;
     }
-    lastTocButtonCount = 0;
-    lastActiveTocIndex = -1;
-    lastTocNativeButtons = [];
-    lastTocTitles = '';
   }
 
 
@@ -3247,7 +2915,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       this.updateStyles();
     },
     onRouteChange(ctx: any) {
-      cancelPendingTurnJump();
+      tocController.cancelPendingJump();
       if (nativeOperationRoute !== currentRouteKey()) {
         cancelNativeOperations();
         cachedThinking = null;
@@ -3278,7 +2946,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
           return true;
         });
         if (!relevant.length) return;
-        if (pendingTurnJump && relevant.some(mutation => mutation.addedNodes?.length)) schedulePendingTurnJump();
+        if (relevant.some(mutation => mutation.addedNodes?.length)) tocController.onDomAdded();
         chatOnlyUpdate = chatOnlyUpdate && relevant.every(mutation => {
           const element = (mutation.target.nodeType === 1 ? mutation.target : mutation.target.parentElement) as Element | null;
           return !!element?.closest('ms-chat-session');
@@ -3292,7 +2960,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
           if (mainObserver) mainObserver();
           try {
             if (updateChatOnly) {
-              updateTurnNavigator();
+              tocController.update();
               syncTurnTimestampsAndStatus();
             } else performDOMUpdates();
           } catch (e) { }

@@ -23,6 +23,8 @@ export interface CoreApi {
   el<T extends HTMLElement = HTMLElement>(html: string, doc?: Document): T;
   escapeHtml(value: unknown): string;
   downloadBlob(content: BlobPart | Blob, filename: string, mimeType?: string): void;
+  downloadJson(data: unknown, filename: string, trailingNewline?: boolean): void;
+  rafBatch(fn: () => void): (() => void) & { cancel: () => void };
   waitFor<T>(predicate: () => T | null | undefined | false, options?: { timeout?: number; interval?: number; signal?: AbortSignal }): Promise<T | null>;
   observe(target: Node | null | undefined, options: MutationObserverInit, callback: MutationCallback): () => void;
   onAdded(root: Node | null | undefined, selector: string, callback: (node: Element) => void): () => void;

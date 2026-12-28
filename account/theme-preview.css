@@ -7,20 +7,20 @@
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body {
-  --sl-preview-native-surface: #191919;
-  --sl-preview-native-raised: #1e1f20;
-  --sl-preview-native-hover: #323232;
-  --sl-preview-native-muted: #b0b0b0;
-  --sl-preview-native-accent: #8ab4f8;
-  --sl-preview-native-container: #252525;
-  --sl-preview-native-container-highest: #2a2a2a;
-  --sl-preview-native-text: #d4d4d4;
-  --sl-preview-native-text-subtle: #8c8c8c;
+  --sl-preview-native-surface: var(--sl-p-neutral-940);
+  --sl-preview-native-raised: var(--sl-p-neutral-910);
+  --sl-preview-native-hover: var(--sl-p-neutral-800);
+  --sl-preview-native-muted: var(--sl-p-neutral-425);
+  --sl-preview-native-accent: var(--sl-p-blue-400);
+  --sl-preview-native-container: var(--sl-p-neutral-860);
+  --sl-preview-native-container-highest: var(--sl-p-neutral-825);
+  --sl-preview-native-text: var(--sl-p-neutral-300);
+  --sl-preview-native-text-subtle: var(--sl-p-neutral-525);
   --sl-mwc-surface: var(--sl-preview-native-surface);
   --sl-mwc-raised: var(--sl-preview-native-raised);
   --sl-mwc-hover: var(--sl-preview-native-hover);
   --sl-mwc-border: transparent;
-  --sl-mwc-text: var(--sl-color-dark-text);
+  --sl-mwc-text: var(--sl-sem-ink-primary);
   --sl-mwc-muted: var(--sl-preview-native-muted);
   --sl-mwc-accent: var(--sl-preview-native-accent);
   --color-v3-primary: var(--sl-preview-native-accent);
@@ -35,7 +35,7 @@ body {
   --color-v3-button-container: var(--color-v3-surface-container-high);
   --color-v3-text-on-button: var(--color-v3-text);
   --color-on-surface: var(--color-v3-text);
-  --color-v3-on-primary: var(--sl-color-dark-accent-ink);
+  --color-v3-on-primary: var(--sl-p-blue-800);
   color: var(--color-v3-text);
   background: var(--color-v3-surface);
   font: 400 var(--sl-text-body)/var(--sl-leading-body) var(--sl-font-chat);

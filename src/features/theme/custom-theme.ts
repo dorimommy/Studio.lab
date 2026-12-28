@@ -252,7 +252,7 @@ function modernChatCSS(): string {
     ${scope} ms-prompt-box .prompt-box-container{background:var(--sl-mwc-raised) !important;border-color:var(--sl-mwc-border) !important;color:var(--sl-mwc-text) !important;}
     ${scope} ms-prompt-box .prompt-box-container :is(textarea,input[ms-input]){color:var(--sl-mwc-text) !important;caret-color:var(--sl-mwc-text) !important;}
     ${scope} ms-prompt-box .prompt-box-container :is(textarea,input[ms-input])::placeholder{color:var(--sl-mwc-muted) !important;}
-    ${scope} ms-thinking-level-setting .mat-mdc-text-field-wrapper{background:var(--sl-mwc-raised) !important;border-color:var(--sl-mwc-border) !important;border-radius:12px !important;color:var(--sl-mwc-text) !important;}
+    ${scope} ms-thinking-level-setting .mat-mdc-text-field-wrapper{background:var(--sl-mwc-raised) !important;border-color:var(--sl-mwc-border) !important;border-radius:var(--sl-radius-md) !important;color:var(--sl-mwc-text) !important;}
     ${scope} ms-thinking-level-setting .mat-mdc-select-trigger{background:transparent !important;color:var(--sl-mwc-text) !important;}
     ${scope} :is(.chat-turn-container.model.edit,.chat-turn-container.user.edit ms-autosize-textarea){box-shadow:none !important;}
     ${scope} .chat-turn-container.user ms-prompt-chunk:not(:has(ms-file-chunk)):not(:has(ms-video-chunk)):not(:has(ms-image-chunk)):not(:has(textarea)){background:var(--sl-mwc-raised) !important;color:var(--sl-mwc-text) !important;}

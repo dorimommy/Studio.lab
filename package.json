@@ -1,6 +1,6 @@
 {
   "name": "studio.lab",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "private": true,
   "type": "commonjs",
   "description": "Google AI Studio enhancements extension",

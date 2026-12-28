@@ -55,6 +55,7 @@
 !/src/main/initial-chat-render.ts
 !/src/main/progressive-chat-render.ts
 !/src/main/interceptor.ts
+!/src/main/interceptor-sanitize.ts
 !/src/features/
 !/src/features/types.ts
 !/src/features/settings/
@@ -73,10 +74,12 @@
 !/src/features/theme/theme-images.ts
 !/src/features/theme/theme-presets.ts
 !/src/features/theme/theme-engine.ts
+!/src/features/theme/theme-styles.ts
 !/src/features/theme/theme-editor-ui.ts
 !/src/features/theme/custom-theme.ts
 !/src/features/export/
 !/src/features/export/chat-export.ts
+!/src/features/export/export-formatters.ts
 !/src/features/chat/
 !/src/features/chat/response-recovery.ts
 !/src/features/chat/optimizer-smart.ts
@@ -90,6 +93,7 @@
 !/src/features/chat/text-formatter.ts
 !/src/features/chat/draft-saver.ts
 !/src/features/chat/modern-web-chat.ts
+!/src/features/chat/mwc-toc.ts
 
 !/styles/
 !/styles/design-tokens.css

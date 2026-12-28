@@ -4,7 +4,7 @@
   if (!window.StudioLab || typeof window.StudioLab.registerModule !== 'function') return;
 
   // SDK: window.StudioLabCore is bundled before this file.
-  const { $, $$, el, scope } = window.StudioLabCore;
+  const { $, $$, el, scope, escapeHtml } = window.StudioLabCore;
 
   let ctxRef: any = null;
   let watching = false;
@@ -64,34 +64,34 @@
     { id: 'code', icon: SVG_ICONS.code, titleKey: 'fmt_code', title: 'Code', action: 'code' }
   ];
 
-  // Component roles retain AI Studio's toolbar palette in both native themes.
+  // Component tokens bind to the shared 3-tier system (styles/design-tokens.css).
   const CSS = `
     :is(.sl-fmt-toolbar, .sl-fmt-toggle, .sl-fmt-modal-overlay) {
-      --sl-fmt-surface: #1f1f1f;
-      --sl-fmt-inline-surface: #282a2c;
-      --sl-fmt-border: #333;
-      --sl-fmt-separator: #444748;
-      --sl-fmt-text: #d4d4d4;
-      --sl-fmt-text-strong: #e3e3e3;
-      --sl-fmt-muted: #9aa0a6;
-      --sl-fmt-hover: rgba(255, 255, 255, 0.08);
-      --sl-fmt-active: rgba(255, 255, 255, 0.12);
-      --sl-fmt-menu-hover: rgba(255, 255, 255, 0.1);
-      --sl-fmt-toggle-hover: #2a2a2a;
-      --sl-fmt-highlight: #fff;
-      --sl-fmt-input: #1e1e1e;
-      --sl-fmt-input-border: #444746;
-      --sl-fmt-cancel: #c4c7c5;
-      --sl-fmt-primary: #a8c7fa;
-      --sl-fmt-focus: var(--sl-fmt-primary);
-      --sl-fmt-primary-hover: #b4d0fa;
-      --sl-fmt-on-primary: #041e49;
-      --sl-fmt-scrim: rgba(0, 0, 0, 0.4);
-      --sl-fmt-elevation-toolbar: 0 4px 8px 3px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.3);
-      --sl-fmt-elevation-menu: 0 4px 12px rgba(0, 0, 0, 0.5);
-      --sl-fmt-elevation-dialog: 0 8px 24px rgba(0, 0, 0, 0.4);
-      --sl-fmt-control-size: 28px;
-      --sl-fmt-toggle-size: var(--sl-space-8);
+      --sl-fmt-surface: var(--sl-sem-bg-menu);
+      --sl-fmt-inline-surface: var(--sl-sem-bg-composer);
+      --sl-fmt-border: var(--sl-sem-border-default);
+      --sl-fmt-separator: var(--sl-p-neutral-700);
+      --sl-fmt-text: var(--sl-sem-ink-chrome);
+      --sl-fmt-text-strong: var(--sl-sem-ink-primary);
+      --sl-fmt-muted: var(--sl-sem-ink-subtle);
+      --sl-fmt-hover: var(--sl-comp-control-hover);
+      --sl-fmt-active: var(--sl-p-white-12);
+      --sl-fmt-menu-hover: var(--sl-p-white-10);
+      --sl-fmt-toggle-hover: var(--sl-p-neutral-825);
+      --sl-fmt-highlight: var(--sl-sem-ink-strong);
+      --sl-fmt-input: var(--sl-p-neutral-910);
+      --sl-fmt-input-border: var(--sl-p-neutral-700);
+      --sl-fmt-cancel: var(--sl-sem-ink-action);
+      --sl-fmt-primary: var(--sl-p-blue-200);
+      --sl-fmt-focus: var(--sl-sem-focus-ring);
+      --sl-fmt-primary-hover: var(--sl-p-blue-300);
+      --sl-fmt-on-primary: var(--sl-p-blue-950);
+      --sl-fmt-scrim: var(--sl-p-black-40);
+      --sl-fmt-elevation-toolbar: var(--sl-sem-shadow-menu);
+      --sl-fmt-elevation-menu: var(--sl-sem-shadow-toast);
+      --sl-fmt-elevation-dialog: var(--sl-sem-shadow-saving);
+      --sl-fmt-control-size: var(--sl-comp-control-size);
+      --sl-fmt-toggle-size: var(--sl-comp-control-size);
       --sl-fmt-dialog-width: 332px;
     }
 
@@ -100,10 +100,10 @@
       display: flex;
       align-items: center;
       gap: var(--sl-space-0-5);
-      padding: var(--sl-space-1) var(--sl-space-1-5);
+      padding: var(--sl-crc-pad);
       background: var(--sl-fmt-surface);
       border: 1px solid var(--sl-fmt-border);
-      border-radius: var(--sl-radius-md);
+      border-radius: var(--sl-crc-outer-bordered);
       box-shadow: var(--sl-fmt-elevation-toolbar);
       z-index: 1000;
       font-family: var(--sl-font-chat);
@@ -135,9 +135,9 @@
       flex-wrap: wrap !important;
       background: var(--color-v3-surface-container-high, var(--sl-fmt-inline-surface)) !important;
       border: none !important;
-      border-radius: var(--sl-radius-md) !important;
+      border-radius: var(--sl-crc-outer) !important;
       box-shadow: none !important;
-      padding: var(--sl-space-1-5) !important;
+      padding: var(--sl-crc-pad) !important;
     }
     .sl-fmt-inline.sl-fmt-visible {
       display: flex;
@@ -159,7 +159,7 @@
       justify-content: center;
       width: var(--sl-fmt-control-size);
       height: var(--sl-fmt-control-size);
-      border-radius: var(--sl-radius-round);
+      border-radius: var(--sl-crc-inner);
       border: none;
       background: transparent;
       color: var(--sl-fmt-text);
@@ -202,7 +202,7 @@
       margin-bottom: var(--sl-space-1-5);
       background: var(--sl-fmt-surface);
       border: 1px solid var(--sl-fmt-border);
-      border-radius: var(--sl-radius-sm);
+      border-radius: calc(var(--sl-radius-xs) + var(--sl-space-1) + 1px);
       padding: var(--sl-space-1);
       flex-direction: column;
       gap: var(--sl-space-0-5);
@@ -219,7 +219,7 @@
       padding: var(--sl-space-1-5) var(--sl-space-3);
       font-size: var(--sl-text-sm);
       font-weight: 600;
-      border-radius: var(--sl-radius-compact);
+      border-radius: var(--sl-radius-xs);
       cursor: pointer;
       text-align: center;
     }
@@ -246,7 +246,7 @@
       justify-content: center;
       height: var(--sl-fmt-toggle-size);
       width: var(--sl-fmt-toggle-size);
-      border-radius: var(--sl-radius-md);
+      border-radius: var(--sl-crc-inner);
       background: transparent;
       border: 1px solid var(--sl-fmt-border);
       color: var(--sl-fmt-text);
@@ -278,7 +278,7 @@
     .sl-fmt-modal {
       background: var(--color-v3-surface-container-high, var(--sl-fmt-inline-surface));
       border: none;
-      border-radius: var(--sl-radius-lg);
+      border-radius: calc(var(--sl-radius-sm) + var(--sl-space-4));
       width: var(--sl-fmt-dialog-width);
       max-width: calc(100vw - var(--sl-space-8));
       box-sizing: border-box;
@@ -321,33 +321,33 @@
       .sl-fmt-toolbar, .sl-fmt-toolbar *, .sl-fmt-toggle, .sl-fmt-modal * { transition: none !important; }
     }
 
-    /* AI Studio's Light mode needs a light floating toolbar and dark glyphs. */
-    body.light-theme :is(.sl-fmt-toolbar, .sl-fmt-toggle, .sl-fmt-modal-overlay) {
-      --sl-fmt-surface: #fff;
-      --sl-fmt-inline-surface: #f4f5f7;
-      --sl-fmt-border: #d7d8da;
-      --sl-fmt-text: #1b1b1e;
-      --sl-fmt-text-strong: #1b1b1e;
-      --sl-fmt-muted: #565b61;
-      --sl-fmt-highlight: #1b1b1e;
-      --sl-fmt-hover: #e9ebef;
-      --sl-fmt-menu-hover: #e9ebef;
-      --sl-fmt-toggle-hover: #e9ebef;
-      --sl-fmt-active: #dce6f9;
-      --sl-fmt-focus: #174ea6;
-      --sl-fmt-input: #fff;
-      --sl-fmt-input-border: #c6cbd1;
-      --sl-fmt-separator: #c6cbd1;
-      --sl-fmt-cancel: #1b1b1e;
-      --sl-fmt-elevation-toolbar: 0 4px 14px rgba(27, 27, 30, 0.14);
+    /* AI Studio's Light mode maps to light semantic tokens. */
+    :is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) :is(.sl-fmt-toolbar, .sl-fmt-toggle, .sl-fmt-modal-overlay) {
+      --sl-fmt-surface: var(--sl-p-neutral-0);
+      --sl-fmt-inline-surface: var(--sl-p-neutral-100);
+      --sl-fmt-border: var(--sl-p-neutral-250);
+      --sl-fmt-text: var(--sl-sem-ink-primary);
+      --sl-fmt-text-strong: var(--sl-sem-ink-primary);
+      --sl-fmt-muted: var(--sl-sem-ink-muted);
+      --sl-fmt-highlight: var(--sl-sem-ink-primary);
+      --sl-fmt-hover: var(--sl-p-neutral-125);
+      --sl-fmt-menu-hover: var(--sl-p-neutral-125);
+      --sl-fmt-toggle-hover: var(--sl-p-neutral-125);
+      --sl-fmt-active: var(--sl-sem-selected-bg);
+      --sl-fmt-focus: var(--sl-sem-focus-ring);
+      --sl-fmt-input: var(--sl-p-neutral-0);
+      --sl-fmt-input-border: var(--sl-p-neutral-250);
+      --sl-fmt-separator: var(--sl-p-neutral-250);
+      --sl-fmt-cancel: var(--sl-sem-ink-primary);
+      --sl-fmt-elevation-toolbar: var(--sl-sem-shadow-toast);
       --sl-fmt-elevation-menu: var(--sl-fmt-elevation-toolbar);
     }
-    body.light-theme .sl-fmt-inline {
+    :is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-fmt-inline {
       background: var(--sl-fmt-inline-surface) !important;
       box-shadow: none !important;
     }
-    body.light-theme .sl-fmt-btn:active,
-    body.light-theme .sl-fmt-toggle.sl-fmt-active {
+    :is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-fmt-btn:active,
+    :is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-fmt-toggle.sl-fmt-active {
       background: var(--sl-fmt-active) !important;
       color: var(--sl-fmt-focus) !important;
     }
@@ -799,11 +799,6 @@
         submit();
       }
     });
-  }
-
-  function escapeHtml(str: string) {
-    if (!str) return '';
-    return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   function applyFormatting(textarea: HTMLTextAreaElement | null, type: string) {

@@ -38,10 +38,10 @@ function initTurnColors(): void {
     const modelBg = cleanHex(state.turnModelBg);
     const rules: string[] = [];
     if (userBg) {
-      rules.push(`ms-chat-turn .chat-turn-container.user { background: ${userBg}; border-radius: 12px; padding: 12px 16px; }`);
+      rules.push(`ms-chat-turn .chat-turn-container.user { background: ${userBg}; border-radius: var(--sl-radius-md); padding: var(--sl-space-3) var(--sl-space-4); }`);
     }
     if (modelBg) {
-      rules.push(`ms-chat-turn .chat-turn-container.model:not(.activity-trace-turn) { background: ${modelBg}; border-radius: 12px; padding: 12px 16px; }`);
+      rules.push(`ms-chat-turn .chat-turn-container.model:not(.activity-trace-turn) { background: ${modelBg}; border-radius: var(--sl-radius-md); padding: var(--sl-space-3) var(--sl-space-4); }`);
     }
     if (!rules.length) {
       removeStyle();

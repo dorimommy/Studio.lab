@@ -1,5 +1,25 @@
 # Studio.lab Changelog
 
+## v2.4.1
+
+**3-Tier Design Tokens, Virtualized Turn Navigator, Modular Split, Opt-In Motion & GAIS Dec 28 Compatibility**
+
+* **Changed:** Migrated the stylesheet layer onto a strict 3-tier token system (`styles/design-tokens.css` with 583 defined tokens across primitive, semantic, and component layers). All 9 consumer stylesheets (`sl-panel.css`, `settings-select.css`, `theme-editor.css`, `chat-tools.css`, `modern-web-chat.css`, `interactive-answers.css`, `account/account.css`, `account/catalog.css`, `account/theme-preview.css`) now have zero raw hex/rgba literals; updated Text Formatter concentric corners (`18px` inline / `19px` floating / `12px` buttons / `9px` heading menu / `24px` modal) and moved inline `style.cssText` assignments out of `modern-web-chat.ts` into CSS classes.
+* **Changed:** Virtualized the turn navigator (`src/features/chat/mwc-toc.ts`) so idle chats mount a sliding window of up to 9 `.sl-toc-dash` buttons instead of one dash and one popover button per turn (e.g. `626` → `9` idle buttons for a 313-turn chat). The popover list now mounts lazily on hover/focus with a 40-item window plus a `Show all (N)` button, clears on leave/blur, closes with `Escape`, and keeps focus on the active dash.
+* **Changed:** Split the 4 largest source modules without changing `manifest.json` or `dist/*.js` entrypoints:
+  * `src/features/theme/theme-engine.ts` (`2,314` → `412` lines) + `src/features/theme/theme-styles.ts` (`1,914` lines).
+  * `src/main/interceptor.ts` (`2,075` → `1,733` lines) + `src/main/interceptor-sanitize.ts` (`349` lines).
+  * `src/features/export/chat-export.ts` (`1,908` → `1,551` lines) + `src/features/export/export-formatters.ts` (`376` lines).
+  * `src/features/chat/modern-web-chat.ts` (`3,390` → `3,038` lines) + `src/features/chat/mwc-toc.ts` (`559` lines).
+* **Changed:** Moved non-essential animations and spatial `transform` transitions into `@media (prefers-reduced-motion: no-preference)` across `styles/modern-web-chat.css`, `styles/sl-panel.css`, and `styles/settings-select.css`, while keeping short non-motion hover color transitions and a static highlight outline under `prefers-reduced-motion: reduce`. Added progressive-enhancement `@starting-style` and `transition-behavior: allow-discrete` entry transitions on `.sl-custom-submenu`, `.sl-toc-popover`, `.sl-limit-popover`, and `.sl-preset-popover` (`minimum_chrome_version: "116"` preserved).
+* **Fixed:** Google AI Studio Dec 28 build (`en.0DDglGJE4PA.2018.O`) compatibility and rendering issues:
+  * Fixed collapsed user prompt bubbles by keeping `.virtual-scroll-container.user-prompt-container` on `grid-template-columns: minmax(0, 1fr); width: 100%; min-width: 0;` and `ms-text-chunk` at `display: block; width: auto; max-width: 100%;`.
+  * Scoped `.chat-turn-container.model:not(.activity) .actions-container` so floating `···` controls do not leak onto activity-trace turns while leaving Google's visible `div.turn-action-strip.pinned` intact.
+  * Updated `content-visibility: auto` selectors in `early-chat-visibility.ts` and `optimizer-hard.ts` to `.chat-turn-exchange:nth-last-of-type(n + 8):not(:focus-within)`.
+  * Updated `initial-chat-render.ts` to recognize Google's native observe-only `msHeightChanged` (`Lxj` in `m=AgQvWc`), exiting with `status: "native"` instead of `"unsupported"`, displaying `Native (no sync read)` in Diagnostics (`shell.ts`), and allowing `progressive-chat-render.ts` to clean up expired `default_MakerSuite` wrappers cleanly.
+  * Removed duplicate `.sl-load-banner` rules from `styles/modern-web-chat.css`, switched `.sl-toc-dash` width transitions to compositor `transform: scaleX(...)`, and cleaned up redundant comments/emojis in `chat-export.ts` and `interceptor.ts`.
+* **Note:** Verified with `node build/build.mjs`, `tsc --noEmit`, `check-design-tokens.cjs`, `check-account.cjs`, `733/733` automated tests, and live Helium checks on Google AI Studio (`en.0DDglGJE4PA.2018.O`). Real saved-chat scrolling with the new virtualized TOC and Chrome 116 runtime checks were not run in this final pass.
+
 ## v2.4.0
 
 **Composer & Tools Overhaul, Redesigned Draft Indicator, Profile Preset JSON, Selective Library Export & GAIS Dec 27 Compatibility**

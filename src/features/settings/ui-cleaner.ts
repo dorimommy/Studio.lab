@@ -192,14 +192,15 @@ function initUiCleaner(): void {
     let i = 6;
 
     typingInterval = setInterval(() => {
-      if (i <= target.length) {
-        document.documentElement.style.setProperty('--sl-welcome-text', JSON.stringify(target.substring(0, i)));
-        i++;
-      } else {
+      if (document.hidden || i > target.length) {
+        if (document.hidden) document.documentElement.style.setProperty('--sl-welcome-text', JSON.stringify(target));
         if (typingInterval !== null) clearInterval(typingInterval);
         typingInterval = null;
         typingInProgress = false;
+        return;
       }
+      document.documentElement.style.setProperty('--sl-welcome-text', JSON.stringify(target.substring(0, i)));
+      i++;
     }, 40);
   }
 
@@ -244,7 +245,7 @@ function initUiCleaner(): void {
         if (gen === namePollGen) namePollController = null;
       });
     }
-    nameRefresh = setInterval(updateUserName, 10000);
+    nameRefresh = setInterval(() => { if (!document.hidden) updateUserName(); }, 10000);
   }
 
   function toggleStyle(id: string, css: string, enabled: boolean): void {

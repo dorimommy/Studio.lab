@@ -5,7 +5,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
 (function () {
   'use strict';
 
-  const { $, $$, el, observe, scope, store } = window.StudioLabCore;
+  const { $, $$, el, observe, scope, store, downloadBlob, downloadJson } = window.StudioLabCore;
 
   interface TabDef {
     id: string;
@@ -661,15 +661,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '') || 'custom-theme';
 
-    const blob = new Blob([contentStr], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${rawSlug}.themelab`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    downloadBlob(contentStr, `${rawSlug}.themelab`, 'application/octet-stream');
 
     announceSettings(t('theme_exported_toast', 'Exported .themelab file!'));
   }
@@ -678,13 +670,9 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
     const item = (state.customThemes || []).find(theme => theme.id === String(themeId || ''));
     const original = item?.legacySource || (window.StudioLab?.themePresets?.hasUnsupportedThemeData?.(item?.config) ? item?.config : null);
     if (!item || !original) return;
-    const content = JSON.stringify({ format: 'studiolab-themelab', version: '2.2.2', theme: {
+    downloadJson({ format: 'studiolab-themelab', version: '2.2.2', theme: {
       name: item.name, description: item.description || '', config: original
-    } }, null, 2);
-    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url; link.download = 'original-theme.themelab'; document.body.appendChild(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } }, 'original-theme.themelab');
     announceSettings('Original theme exported. It may contain unsupported references.');
   }
 
@@ -825,7 +813,7 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
   }
 
   function startRouteWatcher() {
-    routeWatcherId = setInterval(() => {
+    const checkRoute = () => {
       if (!extensionActive()) return;
       if (location.href === lastUrl) return;
 
@@ -836,6 +824,11 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       waitForSidebar();
       refreshLiveStats();
       if (window.StudioLab && window.StudioLab.log) window.StudioLab.log('SPA navigation detected. Module state refreshed.', 'info');
+    };
+    shellScope.on(window, 'popstate', checkRoute);
+    shellScope.on(window, 'hashchange', checkRoute);
+    routeWatcherId = setInterval(() => {
+      if (!document.hidden) checkRoute();
     }, 500);
   }
 
@@ -2488,7 +2481,9 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
 
   function startLiveStats() {
     stopLiveStats();
-    liveStatsInterval = setInterval(refreshLiveStats, 2000);
+    liveStatsInterval = setInterval(() => {
+      if (!document.hidden) refreshLiveStats();
+    }, 2000);
     refreshLiveStats();
   }
 
@@ -2580,8 +2575,8 @@ import { parseGaisRoute } from '../../shared/gais-route.ts';
       {
         id: 'initial-chat-render',
         label: 'Height-read optimizer',
-        state: initStatus === 'active' ? 'active' : 'fallback',
-        detail: initStatus === 'active' ? 'Active' : (initStatus === 'waiting' ? 'Waiting' : 'Native ResizeObserver')
+        state: initStatus === 'active' || initStatus === 'native' ? 'active' : 'fallback',
+        detail: initStatus === 'active' ? 'Active' : (initStatus === 'native' ? 'Native (no sync read)' : (initStatus === 'waiting' ? 'Waiting' : 'Native ResizeObserver'))
       },
       {
         id: 'progressive-chat-render',

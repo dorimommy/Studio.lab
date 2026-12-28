@@ -47,7 +47,7 @@ function initEarlyChatVisibility(): void {
     style.id = 'sl-fast-chat-render-style';
     // content-visibility: auto preserves native find/focus while deferring off-screen older turns.
     style.textContent = `@supports (content-visibility: auto) {
-      html[${ATTRIBUTE}] .chat-turn-exchange:nth-last-of-type(n + 21):not(:focus-within),
+      html[${ATTRIBUTE}] .chat-turn-exchange:nth-last-of-type(n + 8):not(:focus-within),
       html[${ATTRIBUTE}] ms-chat-turn:nth-last-of-type(n + 21):not(:focus-within) {
         content-visibility: auto;
         contain-intrinsic-size: auto 600px;

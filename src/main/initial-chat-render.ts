@@ -9,15 +9,16 @@ interface DirectiveMetadata {
   outputs?: Record<string, string>;
 }
 
-interface TargetHook {
-  name: string;
-  descriptor: PropertyDescriptor;
-  match: RegExpMatchArray;
-  prototype: Record<string, unknown>;
-  observer: string;
-  element: string;
-  emitter: string;
-}
+type HookCheck =
+  | { mode: 'native' }
+  | {
+      mode: 'patch';
+      name: string;
+      descriptor: PropertyDescriptor;
+      prototype: Record<string, unknown>;
+      observer: string;
+      element: string;
+    };
 
 const win = window as unknown as {
   __slInitialChatRender?: unknown;
@@ -107,47 +108,73 @@ function initInitialChatRender(): void {
     return /^function\s*\(\s*\)\s*\{\s*return\s+['"][^'"]*['"]\s*;?\s*\}$/.test(source.trim());
   }
 
-  function targetHook(metadata: DirectiveMetadata): TargetHook | null {
-    const selectors = getSelectors(metadata);
-    if (!selectors || selectors.length !== 1 ||
-        JSON.stringify(selectors[0]) !== '["","msHeightChanged",""]' ||
-        typeof metadata.type !== 'function') return null;
-    const prototype = metadata.type.prototype as Record<string, unknown>;
-    const candidates: Array<{ name: string; descriptor: PropertyDescriptor; match: RegExpMatchArray }> = [];
-    for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
-      if (name === 'constructor' || typeof descriptor.value !== 'function') continue;
-      const source = Function.prototype.toString.call(descriptor.value).replace(/\s+/g, '');
-      const match = source.match(/^(?:[\w$]+|function(?:[\w$]+)?)\(\)\{this\.([\w$]+)\.observe\(this\.([\w$]+)\.nativeElement\);this\.([\w$]+)=this\.\2\.nativeElement\.offsetHeight;this\.([\w$]+)\.emit\(this\.\3\);?\}$/);
-      if (match && metadata.outputs?.[match[4]] === 'heightChanged') candidates.push({ name, descriptor, match });
-    }
-    if (candidates.length !== 1) return null;
-    const candidate = candidates[0];
-    const [, observer, element, height, emitter] = candidate.match;
-    const constructor = Function.prototype.toString.call(metadata.type).replace(/\s+/g, '');
+  function hasObserverConstructor(
+    constructor: string,
+    methodName: string,
+    observer: string,
+    height: string,
+    emitter: string
+  ): boolean {
     const observerStart = constructor.indexOf('this.' + observer + '=newResizeObserver(');
-    const callbackEnd = observerStart < 0 ? -1 : constructor.indexOf('}' + candidate.name + '(', observerStart);
+    const callbackEnd = observerStart < 0 ? -1 : constructor.indexOf('}' + methodName + '(', observerStart);
     const callback = callbackEnd > observerStart ? constructor.slice(observerStart, callbackEnd) : '';
     const initialHeight = new RegExp('this\\.' + escapePattern(height) + '=0[;,]');
     const notification = new RegExp('([\\w$]+)!==this\\.' + escapePattern(height) +
       '&&\\(this\\.' + escapePattern(height) + '=\\1,this\\.' + escapePattern(emitter) +
       '\\.emit\\(this\\.' + escapePattern(height) + '\\)\\)');
-    if (observerStart < 0 || callbackEnd <= observerStart || !initialHeight.test(constructor.slice(0, observerStart)) ||
-        !callback.includes('.contentRect.height') || !notification.test(callback)) return null;
-    return { ...candidate, prototype, observer, element, emitter };
+    return observerStart >= 0 && callbackEnd > observerStart &&
+      initialHeight.test(constructor.slice(0, observerStart)) &&
+      callback.includes('.contentRect.height') && notification.test(callback);
+  }
+
+  function targetHook(metadata: DirectiveMetadata): HookCheck | null {
+    const selectors = getSelectors(metadata);
+    if (!selectors || selectors.length !== 1 ||
+        JSON.stringify(selectors[0]) !== '["","msHeightChanged",""]' ||
+        typeof metadata.type !== 'function') return null;
+    const prototype = metadata.type.prototype as Record<string, unknown>;
+    const constructor = Function.prototype.toString.call(metadata.type).replace(/\s+/g, '');
+    const patchCandidates: Array<{ name: string; descriptor: PropertyDescriptor; match: RegExpMatchArray }> = [];
+    let nativeDeferred = false;
+    for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
+      if (name === 'constructor' || typeof descriptor.value !== 'function') continue;
+      const source = Function.prototype.toString.call(descriptor.value).replace(/\s+/g, '');
+      const syncMatch = source.match(/^(?:[\w$]+|function(?:[\w$]+)?)\(\)\{this\.([\w$]+)\.observe\(this\.([\w$]+)\.nativeElement\);this\.([\w$]+)=this\.\2\.nativeElement\.offsetHeight;this\.([\w$]+)\.emit\(this\.\3\);?\}$/);
+      if (syncMatch && metadata.outputs?.[syncMatch[4]] === 'heightChanged') {
+        patchCandidates.push({ name, descriptor, match: syncMatch });
+        continue;
+      }
+      const observeOnlyMatch = source.match(/^(?:[\w$]+|function(?:[\w$]+)?)\(\)\{this\.([\w$]+)\.observe\(this\.([\w$]+)\.nativeElement\);?\}$/);
+      if (observeOnlyMatch) {
+        const [, observer] = observeOnlyMatch;
+        const outputEntries = Object.entries(metadata.outputs || {}).filter(([, alias]) => alias === 'heightChanged');
+        if (outputEntries.length === 1 &&
+            hasObserverConstructor(constructor, name, observer, 'height', outputEntries[0][0])) {
+          nativeDeferred = true;
+        }
+      }
+    }
+    if (patchCandidates.length === 1) {
+      const candidate = patchCandidates[0];
+      const [, observer, element, height, emitter] = candidate.match;
+      if (!hasObserverConstructor(constructor, candidate.name, observer, height, emitter)) return null;
+      return { mode: 'patch', name: candidate.name, descriptor: candidate.descriptor, prototype, observer, element };
+    }
+    // Newer GAIS builds already drop the synchronous offsetHeight read and initial emit.
+    return patchCandidates.length === 0 && nativeDeferred ? { mode: 'native' } : null;
   }
 
   function patch(metadata: DirectiveMetadata): void {
     const target = targetHook(metadata);
     if (!target) { finish('unsupported'); return; }
+    if (target.mode === 'native') { finish('native'); return; }
     const original = target.descriptor.value as Function;
     const replacement = function (this: Record<string, unknown>) {
       if (enabled && isSavedChatRoute()) {
         try {
           const element = (this[target.element] as { nativeElement?: Element } | undefined)?.nativeElement;
           const observer = this[target.observer];
-          const emitterObj = this[target.emitter] as { emit?: unknown } | undefined;
-          if (element?.closest?.('ms-chat-session') && observer instanceof ResizeObserver &&
-              typeof emitterObj?.emit === 'function') {
+          if (element?.closest?.('ms-chat-session') && observer instanceof ResizeObserver) {
             // Existing ResizeObserver emits the initial height after one layout pass.
             observer.observe(element);
             deferred++;

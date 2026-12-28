@@ -63,14 +63,42 @@ export function el<T extends Element = Element>(html: string): T | null {
   return t.content.firstElementChild as T | null;
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
+export function downloadBlob(content: Blob | BlobPart, filename: string, mimeType = 'application/octet-stream'): void {
+  const blob = content instanceof Blob ? content : new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   link.rel = 'noopener';
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export function downloadJson(data: unknown, filename: string, trailingNewline = false): void {
+  const text = JSON.stringify(data, null, 2) + (trailingNewline ? '\n' : '');
+  downloadBlob(text, filename, 'application/json');
+}
+
+// Coalesces repeated calls into one requestAnimationFrame turn.
+export function rafBatch(fn: () => void): (() => void) & { cancel: () => void } {
+  let frameId: number | null = null;
+  const schedule = Object.assign(
+    () => {
+      if (frameId !== null) return;
+      frameId = requestAnimationFrame(() => {
+        frameId = null;
+        fn();
+      });
+    },
+    {
+      cancel() {
+        if (frameId === null) return;
+        cancelAnimationFrame(frameId);
+        frameId = null;
+      }
+    }
+  );
+  return schedule;
 }
 
 function appendChild(parent: Node, child: JSXChild, doc: Document): void {

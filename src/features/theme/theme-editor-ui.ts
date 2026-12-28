@@ -387,13 +387,7 @@ function bindEditorEvents(
     if (button.hasAttribute('data-style-export')) {
       const item = presets.getCustomStyleById(String(draft!.style.stylePreset));
       if (!item) { status('Select a custom style to export.'); return; }
-      const url = URL.createObjectURL(new Blob([presets.serializeStyleLab(item)], { type: 'application/json' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${item.id}.stylelab`;
-      link.click();
-      const release = eventScope!.add(() => URL.revokeObjectURL(url));
-      eventScope!.timeout(release, 1000);
+      core.downloadBlob(presets.serializeStyleLab(item), `${item.id}.stylelab`, 'application/json');
       status('Style exported.');
     }
     if (button.hasAttribute('data-style-copy-schema')) {
@@ -403,14 +397,7 @@ function bindEditorEvents(
     }
     if (button.hasAttribute('data-legacy-export')) {
       try {
-        const raw = presets.serializeLegacyStyle(Number(button.dataset.legacyExport));
-        const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'legacy-style.stylelab';
-        link.click();
-        const release = eventScope!.add(() => URL.revokeObjectURL(url));
-        eventScope!.timeout(release, 1000);
+        core.downloadBlob(presets.serializeLegacyStyle(Number(button.dataset.legacyExport)), 'legacy-style.stylelab', 'application/json');
         status('Original style exported. It may contain unsupported CSS.');
       } catch (error) { status((error as Error).message); }
     }

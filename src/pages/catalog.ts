@@ -3,7 +3,7 @@ import { appendIdentityBadges, sendAccountCommand, setBoundedMapEntry } from './
 const embedded = window.self !== window.top;
   document.documentElement.classList.toggle('embedded', embedded);
   const $ = (id: string): any => document.getElementById(id);
-  const { $$, el, debounce } = window.StudioLabCore;
+  const { $$, el, debounce, downloadJson } = window.StudioLabCore;
   const schema = window.StudioLabCatalogSchema;
   type CatalogView = 'market' | 'library' | 'profile';
   let view: CatalogView = window.location.hash === '#profile' ? 'profile' : window.location.hash === '#library' ? 'library' : 'market';
@@ -901,13 +901,7 @@ const embedded = window.self !== window.top;
     try {
       const safe = schema.sanitizeAsset(asset);
       const file = { schemaVersion: 1, asset: safe };
-      const blob = new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'studio-lab-' + safe.kind + '-' + safe.title.replace(/[^a-z0-9-]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) + '.json';
-      document.body.append(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadJson(file, 'studio-lab-' + safe.kind + '-' + safe.title.replace(/[^a-z0-9-]+/gi, '-').replace(/^-|-$/g, '').slice(0, 60) + '.json', true);
       announce(safe.title + ' downloaded as JSON.');
       focus(control);
     } catch (error) { showError(error); }

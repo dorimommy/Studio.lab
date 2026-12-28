@@ -5,14 +5,14 @@
 .sl-answers-status,
 .sl-answers-preview,
 .sl-answers-settings-controls {
-  --sl-answer-surface: var(--sl-mwc-raised, var(--color-v3-surface-container, var(--sl-color-dark-surface)));
-  --sl-answer-text: var(--sl-mwc-text, var(--color-v3-text, var(--sl-color-dark-text)));
-  --sl-answer-muted: var(--sl-mwc-muted, var(--color-v3-text-var, var(--sl-color-dark-muted)));
-  --sl-answer-border: var(--color-v3-outline, var(--sl-color-dark-control-outline));
-  --sl-answer-divider: var(--sl-mwc-border, var(--color-v3-outline-variant, var(--sl-color-dark-outline)));
-  --sl-answer-accent: var(--sl-mwc-accent, var(--color-v3-primary, var(--sl-color-dark-accent)));
-  --sl-answer-hover: var(--sl-mwc-hover, var(--color-v3-surface-container-high, var(--sl-color-dark-hover)));
-  --sl-answer-error: var(--color-v3-error, var(--sl-color-dark-error));
+  --sl-answer-surface: var(--sl-mwc-raised, var(--color-v3-surface-container, var(--sl-sem-bg-surface)));
+  --sl-answer-text: var(--sl-mwc-text, var(--color-v3-text, var(--sl-sem-ink-primary)));
+  --sl-answer-muted: var(--sl-mwc-muted, var(--color-v3-text-var, var(--sl-p-neutral-400)));
+  --sl-answer-border: var(--color-v3-outline, var(--sl-p-neutral-500));
+  --sl-answer-divider: var(--sl-mwc-border, var(--color-v3-outline-variant, var(--sl-sem-border-strong)));
+  --sl-answer-accent: var(--sl-mwc-accent, var(--color-v3-primary, var(--sl-p-blue-200)));
+  --sl-answer-hover: var(--sl-mwc-hover, var(--color-v3-surface-container-high, var(--sl-sem-bg-hover)));
+  --sl-answer-error: var(--color-v3-error, var(--sl-sem-danger));
 }
 
 .sl-interactive-answer {
@@ -32,21 +32,15 @@
   display: none !important;
 }
 
-body.light-theme .sl-interactive-answer,
-body.light-theme .sl-answers-host,
-body.light-theme .sl-answers-compose,
-body.light-theme .sl-answers-compose-row,
-body.light-theme .sl-answers-status,
-body.light-theme .sl-answers-preview,
-body.light-theme .sl-answers-settings-controls {
-  --sl-answer-surface: var(--sl-mwc-raised, var(--color-v3-surface-container, var(--sl-color-light-surface)));
-  --sl-answer-text: var(--sl-mwc-text, var(--color-v3-text, var(--sl-color-light-text)));
-  --sl-answer-muted: var(--sl-mwc-muted, var(--color-v3-text-var, var(--sl-color-light-muted)));
-  --sl-answer-border: var(--color-v3-outline, var(--sl-color-light-control-outline));
-  --sl-answer-divider: var(--sl-mwc-border, var(--color-v3-outline-variant, var(--sl-color-light-outline)));
-  --sl-answer-accent: var(--sl-mwc-accent, var(--color-v3-primary, var(--sl-color-light-accent)));
-  --sl-answer-hover: var(--sl-mwc-hover, var(--color-v3-surface-container-high, var(--sl-color-light-hover)));
-  --sl-answer-error: var(--color-v3-error, var(--sl-color-light-error));
+:is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) :is(.sl-interactive-answer, .sl-answers-host, .sl-answers-compose, .sl-answers-compose-row, .sl-answers-status, .sl-answers-preview, .sl-answers-settings-controls) {
+  --sl-answer-surface: var(--sl-mwc-raised, var(--color-v3-surface-container, var(--sl-sem-bg-surface)));
+  --sl-answer-text: var(--sl-mwc-text, var(--color-v3-text, var(--sl-sem-ink-primary)));
+  --sl-answer-muted: var(--sl-mwc-muted, var(--color-v3-text-var, var(--sl-sem-ink-secondary)));
+  --sl-answer-border: var(--color-v3-outline, var(--sl-sem-border-control));
+  --sl-answer-divider: var(--sl-mwc-border, var(--color-v3-outline-variant, var(--sl-p-neutral-250)));
+  --sl-answer-accent: var(--sl-mwc-accent, var(--color-v3-primary, var(--sl-sem-accent)));
+  --sl-answer-hover: var(--sl-mwc-hover, var(--color-v3-surface-container-high, var(--sl-sem-bg-hover)));
+  --sl-answer-error: var(--color-v3-error, var(--sl-sem-danger));
 }
 
 .sl-answers-host {
@@ -173,19 +167,19 @@ body.light-theme .sl-answers-settings-controls {
 }
 
 .sl-answers-settings-controls {
-  --sl-answer-surface: var(--sl-settings-surface, var(--sl-color-dark-surface));
-  --sl-answer-text: var(--sl-settings-text, var(--sl-color-dark-text));
-  --sl-answer-muted: var(--sl-settings-muted, var(--sl-color-dark-muted));
-  --sl-answer-accent: var(--sl-settings-link, var(--sl-color-dark-accent));
-  --sl-answer-hover: var(--sl-settings-hover, var(--sl-color-dark-hover));
+  --sl-answer-surface: var(--sl-settings-surface, var(--sl-sem-bg-surface));
+  --sl-answer-text: var(--sl-settings-text, var(--sl-sem-ink-primary));
+  --sl-answer-muted: var(--sl-settings-muted, var(--sl-p-neutral-400));
+  --sl-answer-accent: var(--sl-settings-link, var(--sl-p-blue-200));
+  --sl-answer-hover: var(--sl-settings-hover, var(--sl-sem-bg-hover));
 }
 
-body.light-theme .sl-answers-settings-controls {
-  --sl-answer-surface: var(--sl-settings-surface, var(--sl-color-light-surface));
-  --sl-answer-text: var(--sl-settings-text, var(--sl-color-light-text));
-  --sl-answer-muted: var(--sl-settings-muted, var(--sl-color-light-muted));
-  --sl-answer-accent: var(--sl-settings-link, var(--sl-color-light-accent));
-  --sl-answer-hover: var(--sl-settings-hover, var(--sl-color-light-hover));
+:is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) .sl-answers-settings-controls {
+  --sl-answer-surface: var(--sl-settings-surface, var(--sl-sem-bg-surface));
+  --sl-answer-text: var(--sl-settings-text, var(--sl-sem-ink-primary));
+  --sl-answer-muted: var(--sl-settings-muted, var(--sl-sem-ink-secondary));
+  --sl-answer-accent: var(--sl-settings-link, var(--sl-sem-accent));
+  --sl-answer-hover: var(--sl-settings-hover, var(--sl-sem-bg-hover));
 }
 
 .sl-answers-toolbar,
@@ -672,20 +666,8 @@ body.light-theme .sl-answers-settings-controls {
 }
 
 @media (forced-colors: active) {
-  .sl-interactive-answer,
-  .sl-answers-host,
-  .sl-answers-compose,
-  .sl-answers-compose-row,
-  .sl-answers-status,
-  .sl-answers-preview,
-  .sl-answers-settings-controls,
-  body.light-theme .sl-interactive-answer,
-  body.light-theme .sl-answers-host,
-  body.light-theme .sl-answers-compose,
-  body.light-theme .sl-answers-compose-row,
-  body.light-theme .sl-answers-status,
-  body.light-theme .sl-answers-preview,
-  body.light-theme .sl-answers-settings-controls {
+  :is(.sl-interactive-answer, .sl-answers-host, .sl-answers-compose, .sl-answers-compose-row, .sl-answers-status, .sl-answers-preview, .sl-answers-settings-controls),
+  :is(body.light-mode:not([data-sl-theme-mode="dark"]), body.light-theme:not([data-sl-theme-mode="dark"]), body[data-sl-theme-mode="light"]) :is(.sl-interactive-answer, .sl-answers-host, .sl-answers-compose, .sl-answers-compose-row, .sl-answers-status, .sl-answers-preview, .sl-answers-settings-controls) {
     --sl-answer-surface: Canvas;
     --sl-answer-text: CanvasText;
     --sl-answer-muted: CanvasText;
