@@ -1,5 +1,12 @@
 # Studio.lab Changelog
 
+## v2.4.2
+
+**Fixed Google Sign-In for All Users**
+
+* **Fixed:** Added a fixed `key` to `manifest.json` so every unpacked install gets the same extension ID (`ehcigpabfhjdlilmkfakioaidckdbikb`). Previously each install generated a different ID, so the Supabase OAuth redirect (`https://<id>.chromiumapp.org/studio-lab`) was rejected for everyone except the developer, breaking Google sign-in and market publishing. The new redirect URL is allowlisted in Supabase.
+* **Note:** Because the extension ID changes, existing local settings stored under the old ID will not carry over automatically; export a backup before updating if needed.
+
 ## v2.4.1
 
 **3-Tier Design Tokens, Virtualized Turn Navigator, Modular Split, Opt-In Motion & GAIS Dec 28 Compatibility**
