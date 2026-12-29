@@ -30,7 +30,7 @@ import { createTocController } from './mwc-toc.ts';
   const AGENT_MODEL_RE = /(?:^|[-_.])(?:antigravity|deep-research|agent)(?:$|[-_.\d])/i;
   const NON_CHAT_MODEL_RE = /(?:^|[-_.])(?:antigravity|deep-research|agent|imagen|veo|lyria|tts|audio|image|video|music|live|bidi|embedding|embed|aqa|robotics|computer-use|nano-banana|transcribe|speech)(?:$|[-_.\d])/i;
   const NON_CHAT_NAME_RE = /\b(?:antigravity|deep\s+research|agent|imagen|veo|lyria|tts|embedding|robotics|nano\s+banana|transcribe)\b/i;
-  const DIRECT_CHAT_MODEL_RE = /^(?:gemini-(?:[1-9]\d*(?:\.\d+)?|decision|exp|pro|flash|latest)(?:[-_.][a-z0-9._-]+)*|gemma-\d+(?:\.\d+)?(?:[-_.][a-z0-9._-]+)*)$/i;
+  const DIRECT_CHAT_MODEL_RE = /^(?:gemini-(?:[1-9]\d*(?:\.\d+)?|decision|exp|pro|flash|latest)(?:[-_.][a-z0-9._-]+)?|gemma-\d+(?:\.\d+)?(?:[-_.][a-z0-9._-]+)?)$/i;
 
   function isDirectSwitchableChatModel(modelId: string): boolean {
     const slug = (modelId || '').replace(/^models\//, '').trim();
