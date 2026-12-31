@@ -5,7 +5,7 @@
    Never set root font-size or override Google AI Studio's --color-v3-* variables here. */
 
 :root {
-  /* ── Layer 1: Primitives ─────────────────────────────────────────── */
+  /* Layer 1: Primitives */
 
   /* Spacing scale */
   --sl-space-0-25: 1px;
@@ -302,7 +302,7 @@
   --sl-elevation-dialog: 0 16px 48px #0004;
   --sl-backdrop-dialog: #0009;
 
-  /* ── Layer 2: Semantics (Dark default — matches AI Studio host) ──── */
+  /* Layer 2: Semantics (dark default matching AI Studio host) */
   --sl-sem-bg-page: var(--sl-p-neutral-900);
   --sl-sem-bg-canvas: var(--sl-p-neutral-925);
   --sl-sem-bg-drawer: var(--sl-p-neutral-940);
@@ -377,7 +377,7 @@
   --sl-sem-blur-overlay: 16px;
   --sl-sem-blur-glass: 20px;
 
-  /* ── Layer 3: Component defaults & legacy primitive aliases ──────── */
+  /* Layer 3: Component defaults and legacy primitive aliases */
   --sl-color-light-page: var(--sl-p-neutral-0);
   --sl-color-light-surface: var(--sl-p-neutral-100);
   --sl-color-light-text: var(--sl-p-neutral-900);

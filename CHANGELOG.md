@@ -1,5 +1,13 @@
 # Studio.lab Changelog
 
+## v2.4.3
+
+**Regex Backtracking Fix & Design-Token Hygiene**
+
+* **Fixed:** Removed nested quantifier backtracking from `DIRECT_CHAT_MODEL_RE` in `src/features/chat/modern-web-chat.ts` (CodeQL alerts `#1` and `#2`, `js/redos`, both now marked `fixed` on `stable-branch`).
+* **Changed:** Replaced the three box-drawing banner comments in `styles/design-tokens.css` with plain ASCII section comments (`0` non-ASCII bytes).
+* **Note:** Verified with `node build/build.mjs`, `tsc --noEmit`, `check-design-tokens.cjs`, `check-account.cjs`, `733/733` automated tests, `.local/scripts/build-release.cjs` (`74` files, `errs=0`), and live Helium checks on Google AI Studio (`en_US.2dJ1h3kjR9E.2018.O` and `/u/3/` `en.0DDglGJE4PA.2018.O`, including a 407-turn saved chat verifying `initialChatRenderStatus: "native"`, `progressiveChatRenderStatus: "active"`, virtualized TOC `9` idle dashes / `0` idle items / `40` hover / `Show all (407)` / `Escape` and `mouseleave` cleanup, Settings single overlay with Account iframe `459px`, and fixed SW redirect URL `https://ehcigpabfhjdlilmkfakioaidckdbikb.chromiumapp.org/studio-lab`). Interactive Google OAuth consent click-through was not run.
+
 ## v2.4.2
 
 **Fixed Google Sign-In for All Users**
