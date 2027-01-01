@@ -1,11 +1,12 @@
 {
   "name": "studio.lab",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "private": true,
   "type": "commonjs",
   "description": "Google AI Studio enhancements extension",
   "scripts": {
     "build": "node build/build.mjs",
+    "build:firefox": "node build/build-firefox.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

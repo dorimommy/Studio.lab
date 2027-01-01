@@ -1,8 +1,13 @@
 import { StudioLabAccountConfig } from './config.ts';
 import { createVault } from './vault.ts';
 import { createService, type AccountService } from './service.ts';
+import telemetryRules from '../../rules/telemetry-rules.json' with { type: 'json' };
 
 declare const chrome: any;
+
+// Dynamic DNR rules avoid Chromium generating _metadata/ in unpacked Android folders.
+const TELEMETRY_RULE_IDS = telemetryRules.map((rule: any) => rule.id);
+const TELEMETRY_RULE_ID_SET = new Set(TELEMETRY_RULE_IDS);
 
 let accountService: AccountService | null = null;
 if (typeof indexedDB !== 'undefined' && typeof chrome !== 'undefined') {
@@ -39,9 +44,9 @@ function syncTelemetryRules(): Promise<void> {
   queue = queue.then(async () => {
     const data = await chrome.storage.local.get(['slState']);
     const enabled = data.slState?.telemetryBlockerEnabled !== false;
-    await chrome.declarativeNetRequest.updateEnabledRulesets({
-      enableRulesetIds: enabled ? ['telemetry_blocker'] : [],
-      disableRulesetIds: enabled ? [] : ['telemetry_blocker']
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds: TELEMETRY_RULE_IDS,
+      addRules: enabled ? telemetryRules : []
     });
     lastError = null;
   }).catch(() => { lastError = 'Could not synchronize network rules.'; });
@@ -272,8 +277,8 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) {
     if (message?.action !== 'getTelemetryStatus') return;
     queue.then(async () => {
       try {
-        const active = await chrome.declarativeNetRequest.getEnabledRulesets();
-        reply({ enabled: active.includes('telemetry_blocker'), ok: !lastError, error: lastError });
+        const active = await chrome.declarativeNetRequest.getDynamicRules();
+        reply({ enabled: active.some((rule: any) => TELEMETRY_RULE_ID_SET.has(rule.id)), ok: !lastError, error: lastError });
       } catch (_) { reply({ enabled: null, ok: false, error: 'Network rule status unavailable.' }); }
     });
     return true;

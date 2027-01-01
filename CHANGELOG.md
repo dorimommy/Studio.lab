@@ -1,5 +1,13 @@
 # Studio.lab Changelog
 
+## v2.4.4
+
+**Android Unpacked Reload Fix (Dynamic DNR) & Firefox MV3 Package**
+
+* **Fixed:** Migrated the 34 `telemetry_blocker` rules from static `manifest.json` `declarative_net_request.rule_resources` to `chrome.declarativeNetRequest.updateDynamicRules` / `getDynamicRules` in `src/background/index.ts` (importing `rules/telemetry-rules.json` with `{ type: 'json' }`). This keeps the same `declarativeNetRequest` permission and rules while preventing Chromium from creating `_metadata/generated_indexed_rulesets/` inside unpacked folders, which caused Android Chromium reloads (Thorium, Titanium) to fail with `Filenames starting with "_" are reserved for use by the system`.
+* **Added:** Reproducible Firefox MV3 packager (`build/build-firefox.mjs`, `npm run build:firefox`) producing `Studio.lab-v2.4.4-firefox.xpi` (`studio-lab@mommies.dev`, `background.scripts`, `data_collection_permissions`, `gecko_android: 142.0`) plus the two Firefox Xray sandbox shims (`window.StudioLab*` global exports and `cloneInto` for isolated-to-MAIN `CustomEvent.detail`).
+* **Note:** Verified with `build.mjs`, `tsc --noEmit`, `check-design-tokens.cjs`, `check-account.cjs`, `check-telemetry-rules.cjs`, `733` tests (`718` + `22` across background/DNR suites), `addons-linter` (`0` errors, `0` notices, `12` `UNSAFE_VAR_ASSIGNMENT` warnings), Chrome `153.0.8010.37` (`dynamicCount: 34`, toggle `0 <-> 34`, `_metadata` absent), Firefox Developer Edition `163.0` (`23` modules, `0` Studio.lab/Xray errors), and Android Thorium/Titanium load-and-reload confirmation.
+
 ## v2.4.3
 
 **Regex Backtracking Fix & Design-Token Hygiene**

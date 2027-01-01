@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "minimum_chrome_version": "116",
   "name": "Studio.lab",
-  "version": "2.4.3",
-  "version_name": "2.4.3",
+  "version": "2.4.4",
+  "version_name": "2.4.4",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu9ScQnz2qnT+/cb9It0RwfXMzj94Bf8DcyJmDEF5cS2kQj6wfE1sqInHnLiEPBX/fQQgR8ARWWJoc/cjvwHEcLU7pGDk5v949mwQiD/jpowCCM5pRFg3oYKOy3uZmCr2uqKB3MSMhEYUsKJcc/XtnqjIGk8yM4nOGmxYIt6RlNSFtJ1GZByy25PslIIjAoE+UmAIs4WT+8Jr8x5VoW27NxkuL7QvVUUY1nLNVD1JAei/xpYy9sGZ8b1IpWKmzu18AkcX30hDsZIYbQ2pDxdsUhtLRUkUyId77uA4D3X/icwD42KbP4C1CYZQ0iJZM82i1qihmp6rYERrffNQVCsfZQIDAQAB",
   "description": "Unofficial progressive chat loading, response recovery, and workspace extension for Google AI Studio.",
   "permissions": [
@@ -16,15 +16,6 @@
     "https://api.github.com/*",
     "https://jkozjzitetlhbtacvuby.supabase.co/*"
   ],
-  "declarative_net_request": {
-    "rule_resources": [
-      {
-        "id": "telemetry_blocker",
-        "enabled": true,
-        "path": "rules/telemetry-rules.json"
-      }
-    ]
-  },
   "icons": {
     "16": "images/SL_PFP_16.png",
     "64": "images/SL_PFP_64.png",

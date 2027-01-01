@@ -25,6 +25,7 @@
 !/tsconfig.json
 !/build/
 !/build/build.mjs
+!/build/build-firefox.mjs
 !/src/
 !/src/package.json
 !/src/sdk/
